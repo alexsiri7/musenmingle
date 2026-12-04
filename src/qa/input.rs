@@ -119,8 +119,27 @@ pub fn json_ld_blocks(html: &str) -> Vec<Value> {
         .collect()
 }
 
+/// The page's `<title>` and the visible text of each `<h1>`, de-duplicated:
+/// Readability drops the header, which often holds the event's title and
+/// dates (Artlogic: "Guest Exhibition: Rabley Gallery | November 25 -
+/// December 19, 2026"), and the judge then misreads the body (#469).
+fn header_texts(html: &str) -> Vec<String> {
+    let doc = Html::parse_document(html);
+    let sel = Selector::parse("head > title, h1").expect("valid selector");
+    let mut out: Vec<String> = Vec::new();
+    for e in doc.select(&sel) {
+        let text = e.text().collect::<Vec<_>>().join(" ");
+        let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        if !text.is_empty() && !out.contains(&text) {
+            out.push(text);
+        }
+    }
+    out
+}
+
 /// The text to show for a page and where it came from (`readability`,
-/// `visible` or `json`).
+/// `visible` or `json`). A detail page's Readability text comes after its
+/// [`header_texts`] and before its asides.
 ///
 /// A listing is always shown as its visible text: Readability (built for
 /// articles) drops events from listings, sometimes all of them, sometimes
@@ -138,7 +157,9 @@ pub fn page_text(body: &str, kind: PageKind, json: bool) -> (String, &'static st
     }
     let main = main_text(body);
     if main.chars().count() >= MIN_MAIN_CHARS {
-        let text = std::iter::once(main)
+        let text = header_texts(body)
+            .into_iter()
+            .chain(std::iter::once(main))
             .chain(aside_texts(body))
             .collect::<Vec<_>>()
             .join("\n\n");
@@ -517,6 +538,24 @@ pub(crate) mod tests {
         assert!(text.contains("Doors open from 11:45am."), "{text}");
         assert!(
             text.contains("DATE & TIME Fri 11 December 2026 10:30 – 11:30 GMT"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn detail_pages_keep_their_header() {
+        // Readability drops 155A's header, which alone gives the title and
+        // the dates; the judge then took a body heading for the title and a
+        // private view for the start (#469).
+        let html = include_str!("../../tests/fixtures/scrapers/artlogic-155a/qa-2026-12-04.html");
+        assert!(!main_text(html).contains("November 25"));
+        let (text, from) = page_text(html, PageKind::Detail, false);
+        assert_eq!(from, "readability");
+        assert!(
+            text.starts_with(
+                "Guest Exhibition: Rabley Gallery | November 25 - December 19, 2026 | 155A Gallery\n\n\
+                 Guest Exhibition: Rabley Gallery\n\n"
+            ),
             "{text}"
         );
     }
