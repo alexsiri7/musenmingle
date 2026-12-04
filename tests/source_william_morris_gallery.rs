@@ -369,3 +369,25 @@ async fn fetches_sessions_in_one_paragraph_via_fetch_context() {
         "2026-11-19T11:00:00+00:00"
     );
 }
+
+/// An exhibition whose start leaves out the year its end gives (#466, #468):
+/// "Saturday 1 May - Sunday 19 September 2027", the page saved by the
+/// scraper check on 2026-12-01.
+#[test]
+fn start_without_year_snapshot() {
+    let p = "/event/factory-hands/";
+    let detail = parse_detail(&fixture(&format!("{DIR}/qa-2026-12-01.html"))).expect("detail");
+    let site: Url = SITE.parse().unwrap();
+    let raw = detail_event(p, &site.join(p).unwrap(), &detail);
+    let event = WilliamMorrisGallery::new(site)
+        .normalise(&raw)
+        .expect("normalise")
+        .expect("in scope");
+    assert_eq!(event.title, "Factory Hands: Industrial Craft in Britain");
+    assert_eq!(event.category, Category::Exhibition);
+    assert_eq!(event.starts_at.to_rfc3339(), "2027-04-30T23:00:00+00:00");
+    insta::assert_json_snapshot!(
+        "william_morris_gallery_start_without_year",
+        serde_json::json!({ "payload": raw.payload, "event": event })
+    );
+}

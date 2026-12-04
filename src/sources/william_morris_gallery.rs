@@ -42,7 +42,7 @@
 //! * Every event is placed at the Gallery.
 
 use async_trait::async_trait;
-use chrono::{NaiveDate, NaiveTime};
+use chrono::{Datelike, NaiveDate, NaiveTime};
 use scraper::{ElementRef, Html, Node, Selector};
 use serde_json::{Value, json};
 use url::Url;
@@ -264,10 +264,21 @@ pub fn parse_date(s: &str) -> Option<NaiveDate> {
     NaiveDate::parse_from_str(s.trim(), "%A %d %B %Y").ok()
 }
 
-/// A date or date range into its first and last day.
+/// A date or date range into its first and last day. A range's start may
+/// leave out the year its end gives ("Saturday 1 May - Sunday 19 September
+/// 2027"); it is then the latest such day on or before the end.
 pub fn parse_dates(s: &str) -> Option<(NaiveDate, NaiveDate)> {
     match s.split_once(['-', '–']) {
-        Some((a, b)) => Some((parse_date(a)?, parse_date(b)?)),
+        Some((a, b)) => {
+            let last = parse_date(b)?;
+            let first = parse_date(a).or_else(|| {
+                [last.year(), last.year() - 1]
+                    .into_iter()
+                    .filter_map(|y| parse_date(&format!("{} {y}", a.trim())))
+                    .find(|d| *d <= last)
+            })?;
+            Some((first, last))
+        }
         None => parse_date(s).map(|d| (d, d)),
     }
 }
@@ -537,6 +548,19 @@ mod tests {
                 NaiveDate::from_ymd_opt(2027, 3, 28).unwrap()
             ))
         );
+        let d = |y, m, d| NaiveDate::from_ymd_opt(y, m, d).unwrap();
+        // The start may leave out the end's year (#466).
+        assert_eq!(
+            parse_dates("Saturday 1 May - Sunday 19 September 2027"),
+            Some((d(2027, 5, 1), d(2027, 9, 19)))
+        );
+        // ... and then falls in the year before when it would follow the end.
+        assert_eq!(
+            parse_dates("Friday 4 December - Sunday 14 March 2027"),
+            Some((d(2026, 12, 4), d(2027, 3, 14)))
+        );
+        // A weekday that doesn't fit either year is not guessed at.
+        assert_eq!(parse_dates("Monday 1 May - Sunday 19 September 2027"), None);
         let day = NaiveDate::from_ymd_opt(2026, 10, 15).unwrap();
         assert_eq!(parse_dates("Thursday 15 October 2026"), Some((day, day)));
         assert_eq!(parse_dates("Autumn 2026"), None);

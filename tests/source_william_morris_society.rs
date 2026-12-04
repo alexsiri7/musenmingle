@@ -191,3 +191,27 @@ fn cards_sharing_a_title_link_are_listed_once() {
     assert_eq!(cards.len(), 1);
     assert_eq!(cards[0].title, "Morning Tour");
 }
+
+/// The listing as of 2026-12-04 (#471): the museum exhibition and the guided
+/// tours have no date and are skipped, which left only the family craft
+/// drop-in, skipped before for want of a category keyword.
+#[test]
+fn family_event_listing_snapshot() {
+    let s = WilliamMorrisSociety::new(SITE.parse().unwrap());
+    let page_url: Url = format!("{SITE}/whats-on/").parse().unwrap();
+    let listing = parse_listing(&fixture(&format!("{DIR}/whats-on-2026-12-04.html")));
+    let out: Vec<serde_json::Value> = listing
+        .cards
+        .iter()
+        .filter_map(|card| {
+            let raw = card_event(card, &page_url).unwrap();
+            s.normalise(&raw).expect("normalise")
+        })
+        .map(|event| serde_json::json!(event))
+        .collect();
+    assert_eq!(out.len(), 1, "{out:?}");
+    assert_eq!(out[0]["title"], "FREE Christmas Family Craft Drop-In");
+    assert_eq!(out[0]["category"], "community");
+    assert_eq!(out[0]["starts_at"], "2026-12-12T10:00:00Z");
+    insta::assert_json_snapshot!("william_morris_society_family_event", out);
+}

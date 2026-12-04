@@ -31,9 +31,10 @@
 //!   are at the Birmingham & Midland Institute, and cards give no address to
 //!   place a venue. An off-site London event would be skipped too.
 //! * Cards have no type label. A title mentioning a "Late(s)" is community;
-//!   otherwise the category comes from the title's keywords, then the
-//!   excerpt's ("A workshop for 6-12 year olds"); cards matching neither are
-//!   skipped.
+//!   otherwise the category comes from the title's keywords; then a title
+//!   naming a family event ("FREE Christmas Family Craft Drop-In") is
+//!   community, as at the William Morris Gallery; then the excerpt's keywords
+//!   ("A workshop for 6-12 year olds"); cards matching none are skipped.
 //! * Price is the amount after a "Price:" or "Cost:" label in the excerpt;
 //!   without one it is unknown, since excerpts mention unrelated amounts.
 
@@ -179,7 +180,14 @@ pub fn category(title: &str, excerpt: Option<&str>) -> Option<Category> {
     if words(title).iter().any(|w| w == "late" || w == "lates") {
         return Some(Category::Community);
     }
-    map_category(&[title]).or_else(|| excerpt.and_then(|e| map_category(&[e])))
+    map_category(&[title])
+        .or_else(|| {
+            words(title)
+                .iter()
+                .any(|w| w == "family" || w == "families")
+                .then_some(Category::Community)
+        })
+        .or_else(|| excerpt.and_then(|e| map_category(&[e])))
 }
 
 /// The amount after the first price label in an excerpt.
@@ -426,6 +434,18 @@ mod tests {
                 "October Half Term Halloween fun at The William Morris Society",
                 Some("A workshop for 6-12 year olds")
             ),
+            Some(Category::Workshop)
+        );
+        // A family event with no other keyword is community (#471).
+        assert_eq!(
+            category(
+                "FREE Christmas Family Craft Drop-In",
+                Some("Join us for a festive day of making")
+            ),
+            Some(Category::Community)
+        );
+        assert_eq!(
+            category("Family Workshop: Printing", None),
             Some(Category::Workshop)
         );
         assert_eq!(

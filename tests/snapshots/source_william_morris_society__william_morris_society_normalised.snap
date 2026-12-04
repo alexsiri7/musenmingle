@@ -144,7 +144,28 @@ expression: out
     }
   },
   {
-    "event": null,
+    "event": {
+      "address": "Kelmscott House, 26 Upper Mall, Hammersmith, London W6 9TA",
+      "all_day": false,
+      "category": "community",
+      "dedupe_key": "free-christmas-family-craft-drop-in|2026-12-12|william-morris-society",
+      "description": "FREE Christmas Family Crafts Saturday 12 December, 10am-4pm The William Morris Society Join us for a festive day of making with the William Morris Society Learning team. Create your own peg doll angels and woven Christmas trees to decorate your home or give to someone special. This is a free drop-in activity, with donations towards supplementing...",
+      "ends_at": "2026-12-12T16:00:00Z",
+      "image_url": "https://williammorrissociety.org/wp-content/uploads/1000052865.jpg",
+      "lat": 51.4906,
+      "lng": -0.2355,
+      "price": {
+        "currency": null,
+        "is_free": false,
+        "max": null,
+        "min": null
+      },
+      "starts_at": "2026-12-12T10:00:00Z",
+      "tags": [],
+      "title": "FREE Christmas Family Craft Drop-In",
+      "url": "https://williammorrissociety.org/events/free-christmas-family-craft-drop-in/",
+      "venue_name": "William Morris Society"
+    },
     "id": "williammorrissociety.org/events/free-christmas-family-craft-drop-in",
     "payload": {
       "date_text": "December 12, 2026",
