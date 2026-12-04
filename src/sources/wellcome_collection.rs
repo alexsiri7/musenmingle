@@ -103,6 +103,14 @@ impl Source for WellcomeCollection {
     fn normalise(&self, raw: &RawEvent) -> Result<Option<NewEvent>, SourceError> {
         normalise_event(&raw.payload)
     }
+
+    fn qa_scope(&self) -> Option<&'static str> {
+        Some(
+            "Permanent exhibitions (format \"Permanent exhibition\", or open until \
+             2090, such as Being Human), performances, screenings and online-only \
+             events are left out on purpose.",
+        )
+    }
 }
 
 fn s<'a>(v: &'a Value, ptr: &str) -> Option<&'a str> {
@@ -353,6 +361,23 @@ pub fn normalise_event(ev: &Value) -> Result<Option<NewEvent>, SourceError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The scraper check reported the permanent Being Human gallery as
+    /// missed (#465); the scope note says it is left out on purpose.
+    #[test]
+    fn the_qa_scope_names_the_skips() {
+        let scope = WellcomeCollection::new(Url::parse("https://x.test/").unwrap())
+            .qa_scope()
+            .unwrap();
+        for word in [
+            "Permanent exhibitions",
+            "2090",
+            "performances",
+            "online-only",
+        ] {
+            assert!(scope.contains(word), "{word}");
+        }
+    }
 
     fn at(s: &str) -> DateTime<Utc> {
         parse_datetime(s).unwrap()

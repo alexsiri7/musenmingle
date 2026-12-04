@@ -510,7 +510,8 @@ impl Source for BlackheathHalls {
         Some(
             "Only music (Music, Jazz, Opera), talks (Talks) and fairs and markets \
              (Exhibition) are listed: Family and Dance shows, Comedy and Take Part \
-             courses, festival passes and cancelled events are left out on purpose.",
+             courses, festival passes, cancelled events and cards with no genre \
+             label at all (such as student showcases) are left out on purpose.",
         )
     }
 }
@@ -687,6 +688,7 @@ mod tests {
             "Take Part",
             "passes",
             "cancelled",
+            "no genre label",
         ] {
             assert!(scope.contains(word), "{word}");
         }

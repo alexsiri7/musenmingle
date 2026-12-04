@@ -437,9 +437,11 @@ impl Source for UnionChapel {
         Some(
             "Only the arty end of the programme: events whose titles name a classical, \
              jazz or other art-music genre (organ recitals, choirs, orchestras, a \
-             Requiem), the chapel's own Daylight Music and Sunday jazz jam, and talks. \
-             Mainstream gigs, comedy, podcasts, films, building tours, sing-alongs and \
-             cancelled events are left out on purpose; prices are on the ticket sites, \
+             Requiem), the chapel's own Daylight Music and Sunday jazz jam, and talks \
+             whose titles say so (a talk, lecture, conversation or discussion). \
+             Mainstream gigs, comedy, podcasts, films, building tours, sing-alongs, \
+             \"An Evening with ...\" shows whose titles name no talk, and cancelled \
+             events are left out on purpose; prices are on the ticket sites, \
              so only a page's own TICKET PRICE is read.",
         )
     }
@@ -448,6 +450,19 @@ impl Source for UnionChapel {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An author evening titled "An Evening with ..." and naming no talk was
+    /// reported as missed (#461); the scope note says only titles naming a
+    /// talk count.
+    #[test]
+    fn the_qa_scope_says_talks_are_named_in_titles() {
+        let scope = UnionChapel::new(Url::parse("https://x.test/").unwrap())
+            .qa_scope()
+            .unwrap();
+        for words in ["talks whose titles say so", "An Evening with"] {
+            assert!(scope.contains(words), "{words}");
+        }
+    }
 
     fn t(h: u32, m: u32) -> NaiveTime {
         NaiveTime::from_hms_opt(h, m, 0).unwrap()
