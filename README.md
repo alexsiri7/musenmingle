@@ -329,7 +329,7 @@ cron ─────▶ |  musenmingle-ingest   |        |       musenmingle-api
     unless the title reads as a workshop or talk, subtags from the
     summary's words; wellness sessions (gong baths, sound journeys, yoga)
     and cancelled or undated events are skipped.
-  - `606-club` — CSS on the `/events/` weekly calendar (no JSON-LD),
+  - `606-club` — CSS on the `/whats-on/` weekly calendar (no JSON-LD),
     following its "Next Week" button (at most 10 weeks, up to the first
     with no shows), then every show's event page (capped at 70 a run): the
     dated heading ("Friday 13th November 2026 - 9:00 pm", London wall

@@ -59,9 +59,9 @@ fn saved_robots_allow_the_calendar_and_event_pages() {
         fixture(&format!("{DIR}/robots.txt")).as_bytes(),
     );
     for p in [
-        "/events/",
-        "/events/?d=2026-11-16",
-        "/events/view/dan-reinstein-59/",
+        "/whats-on/",
+        "/whats-on/?d=2026-11-16",
+        "/whats-on/view/dan-reinstein-59/",
     ] {
         assert!(
             robots.allowed(&Url::parse(SITE).unwrap().join(p).unwrap()),
@@ -72,40 +72,67 @@ fn saved_robots_allow_the_calendar_and_event_pages() {
 
 #[test]
 fn a_week_gives_its_shows_and_the_next_week() {
-    let url = Url::parse(&format!("{SITE}/events/")).unwrap();
-    let w = parse_week(&week("events"), &url).expect("calendar");
+    let url = Url::parse(&format!("{SITE}/whats-on/")).unwrap();
+    let w = parse_week(&week("whats-on"), &url).expect("calendar");
     assert_eq!(slugs(&w.cards), WEEK_1);
     assert_eq!(w.shows, WEEK_1.len());
     assert_eq!(
         w.next_week.unwrap().as_str(),
-        "https://www.606club.co.uk/events/?d=2026-11-16"
+        "https://www.606club.co.uk/whats-on/?d=2026-11-16"
     );
     let first = &w.cards[0];
     assert_eq!(
         first["url"],
-        "https://www.606club.co.uk/events/view/phil-mulfords-thunderthumbs-25/"
+        "https://www.606club.co.uk/whats-on/view/phil-mulfords-thunderthumbs-25/"
     );
     assert_eq!(first["title"], "Phil Mulford's 'Thunderthumbs'");
     assert_eq!(first["label"], Value::Null);
     assert_eq!(w.cards[4]["label"], "EFG LONDON JAZZ FESTIVAL");
 
-    let w = parse_week(&week("events-2026-12-07"), &url).expect("calendar");
+    let w = parse_week(&week("whats-on-2026-12-07"), &url).expect("calendar");
     assert_eq!(slugs(&w.cards), WEEK_DEC_7);
     assert_eq!(w.shows, WEEK_DEC_7.len() + 2);
 
     // Past the programme: the calendar, with no shows.
-    let w = parse_week(&week("events-2027-01-25"), &url).expect("calendar");
+    let w = parse_week(&week("whats-on-2027-01-25"), &url).expect("calendar");
     assert!(w.cards.is_empty());
     assert_eq!(w.shows, 0);
 
     assert!(parse_week(&page(WEEK_1[0]), &url).is_none());
 }
 
+/// The calendar as saved after its move from `/events/` (issue #477).
+#[test]
+fn the_moved_calendar_gives_its_shows_and_the_next_week() {
+    let url = Url::parse(&format!("{SITE}/whats-on/")).unwrap();
+    let w = parse_week(&week("whats-on-2026-12-10"), &url).expect("calendar");
+    assert_eq!(
+        slugs(&w.cards),
+        [
+            "dino-baptiste-34",
+            "dan-reinstein-celebrating-24-years-at-the-606",
+            "jay-azzolina-ft-riley-stone-lonergan-1",
+            "errol-linton-15",
+            "louise-balkwill-12",
+            "the-wonder-of-stevie-ft-noel-mccalla-derek-nash-2",
+        ]
+    );
+    assert_eq!(w.shows, 8);
+    assert_eq!(
+        w.cards[0]["url"],
+        "https://www.606club.co.uk/whats-on/view/dino-baptiste-34/"
+    );
+    assert_eq!(
+        w.next_week.unwrap().as_str(),
+        "https://www.606club.co.uk/whats-on/?d=2026-12-17"
+    );
+}
+
 #[test]
 fn normalised_output_snapshot() {
-    let url = Url::parse(&format!("{SITE}/events/")).unwrap();
+    let url = Url::parse(&format!("{SITE}/whats-on/")).unwrap();
     let s = Club606::new(SITE.parse().unwrap());
-    let out: Vec<_> = ["events", "events-2026-12-07"]
+    let out: Vec<_> = ["whats-on", "whats-on-2026-12-07"]
         .iter()
         .flat_map(|w| parse_week(&week(w), &url).expect("calendar").cards)
         .map(|card| {
@@ -130,7 +157,7 @@ fn normalised_output_snapshot() {
 
 #[test]
 fn a_calendar_page_is_not_an_event_page() {
-    assert!(parse_detail(&week("events")).is_none());
+    assert!(parse_detail(&week("whats-on")).is_none());
 }
 
 async fn serve_robots(server: &MockServer) {
@@ -145,7 +172,7 @@ async fn serve_robots(server: &MockServer) {
 }
 
 async fn serve_week(server: &MockServer, d: Option<&str>, body: String) {
-    let mock = Mock::given(method("GET")).and(path("/events/"));
+    let mock = Mock::given(method("GET")).and(path("/whats-on/"));
     let mock = match d {
         Some(d) => mock.and(query_param("d", d)),
         None => mock.and(query_param_is_missing("d")),
@@ -158,7 +185,7 @@ async fn serve_week(server: &MockServer, d: Option<&str>, body: String) {
 
 async fn serve_page(server: &MockServer, slug: &str, body: String) {
     Mock::given(method("GET"))
-        .and(path(format!("/events/view/{slug}/")))
+        .and(path(format!("/whats-on/view/{slug}/")))
         .respond_with(ResponseTemplate::new(200).set_body_string(body))
         .expect(1)
         .mount(server)
@@ -168,7 +195,10 @@ async fn serve_page(server: &MockServer, slug: &str, body: String) {
 /// The saved week of 2026-12-07 with its "Next Week" link pointing at
 /// `next` instead.
 fn dec_7_linking(next: &str) -> String {
-    week("events-2026-12-07").replace("/events/?d=2026-12-14\"", &format!("/events/?d={next}\""))
+    week("whats-on-2026-12-07").replace(
+        "/whats-on/?d=2026-12-14\"",
+        &format!("/whats-on/?d={next}\""),
+    )
 }
 
 #[tokio::test]
@@ -177,9 +207,9 @@ async fn reads_the_weeks_up_to_an_empty_one_and_their_event_pages_via_fetch_cont
     serve_robots(&server).await;
     // The current week links 2026-11-16; serve the saved December week
     // there, linking the saved empty week.
-    serve_week(&server, None, week("events")).await;
+    serve_week(&server, None, week("whats-on")).await;
     serve_week(&server, Some("2026-11-16"), dec_7_linking("2027-01-25")).await;
-    serve_week(&server, Some("2027-01-25"), week("events-2027-01-25")).await;
+    serve_week(&server, Some("2027-01-25"), week("whats-on-2027-01-25")).await;
     for slug in WEEK_1.iter().chain(WEEK_DEC_7) {
         serve_page(&server, slug, page(slug)).await;
     }
@@ -191,7 +221,7 @@ async fn reads_the_weeks_up_to_an_empty_one_and_their_event_pages_via_fetch_cont
     assert_eq!(ids, [WEEK_1, WEEK_DEC_7].concat());
     assert_eq!(
         raws[0].source_url.as_deref(),
-        Some(format!("{}/events/view/{}/", server.uri(), WEEK_1[0]).as_str())
+        Some(format!("{}/whats-on/view/{}/", server.uri(), WEEK_1[0]).as_str())
     );
     // robots.txt, three weeks and every show's page (not the closed nights').
     assert_eq!(
@@ -202,7 +232,10 @@ async fn reads_the_weeks_up_to_an_empty_one_and_their_event_pages_via_fetch_cont
 
 /// A week page with no shows whose "Next Week" button links `next`.
 fn empty_week_linking(next: &str) -> String {
-    week("events-2027-01-25").replace("/events/?d=2027-02-01\"", &format!("/events/?d={next}\""))
+    week("whats-on-2027-01-25").replace(
+        "/whats-on/?d=2027-02-01\"",
+        &format!("/whats-on/?d={next}\""),
+    )
 }
 
 /// A one-show week linking `next`.
@@ -210,9 +243,9 @@ fn one_show_week(next: usize) -> String {
     format!(
         r#"<html><body><div id="events">
         <div class="three columns event-listing"><div class="box dark"><div class="contained mh">
-        <p><a href="/events/view/{slug}/" class="banner">Mon 09<sup>th</sup> Nov - 8:00pm</a></p>
+        <p><a href="/whats-on/view/{slug}/" class="banner">Mon 09<sup>th</sup> Nov - 8:00pm</a></p>
         <p class="h4">Show</p></div></div></div>
-        <a href="/events/?d=w{next}" class="button arrow purple ">Next Week</a>
+        <a href="/whats-on/?d=w{next}" class="button arrow purple ">Next Week</a>
         </div></body></html>"#,
         slug = WEEK_1[0]
     )
@@ -245,7 +278,7 @@ async fn reads_at_most_max_weeks() {
 async fn caps_event_pages_and_reports_bad_ones() {
     let server = MockServer::start().await;
     serve_robots(&server).await;
-    serve_week(&server, None, week("events")).await;
+    serve_week(&server, None, week("whats-on")).await;
     serve_week(&server, Some("2026-11-16"), empty_week_linking("x")).await;
     serve_page(&server, WEEK_1[0], page(WEEK_1[0])).await;
     serve_page(&server, WEEK_1[1], "<html></html>".into()).await;
@@ -270,11 +303,11 @@ async fn caps_event_pages_and_reports_bad_ones() {
 async fn an_event_page_failing_is_reported_and_its_show_left_out() {
     let server = MockServer::start().await;
     serve_robots(&server).await;
-    serve_week(&server, None, week("events")).await;
+    serve_week(&server, None, week("whats-on")).await;
     serve_week(&server, Some("2026-11-16"), empty_week_linking("x")).await;
     let failing = WEEK_1[2];
     Mock::given(method("GET"))
-        .and(path(format!("/events/view/{failing}/")))
+        .and(path(format!("/whats-on/view/{failing}/")))
         .respond_with(ResponseTemplate::new(500))
         .expect(1)
         .mount(&server)
@@ -299,9 +332,9 @@ async fn an_event_page_failing_is_reported_and_its_show_left_out() {
 async fn a_later_week_failing_keeps_the_shows_found_so_far() {
     let server = MockServer::start().await;
     serve_robots(&server).await;
-    serve_week(&server, None, week("events")).await;
+    serve_week(&server, None, week("whats-on")).await;
     Mock::given(method("GET"))
-        .and(path("/events/"))
+        .and(path("/whats-on/"))
         .and(query_param("d", "2026-11-16"))
         .respond_with(ResponseTemplate::new(404))
         .expect(1)
@@ -325,7 +358,7 @@ async fn a_later_week_failing_keeps_the_shows_found_so_far() {
 async fn an_empty_calendar_is_not_an_error() {
     let server = MockServer::start().await;
     serve_robots(&server).await;
-    serve_week(&server, None, week("events-2027-01-25")).await;
+    serve_week(&server, None, week("whats-on-2027-01-25")).await;
     let ctx = FetchContext::new_allowing_loopback(RateLimitConfig::disabled()).unwrap();
     let raws = Club606::new(server.uri().parse().unwrap())
         .fetch(&ctx)
@@ -356,12 +389,12 @@ async fn robots_disallow_blocks_the_scraper() {
         .and(path("/robots.txt"))
         .respond_with(
             ResponseTemplate::new(200)
-                .set_body_string("User-agent: MuseNMingleBot\nDisallow: /events/\n"),
+                .set_body_string("User-agent: MuseNMingleBot\nDisallow: /whats-on/\n"),
         )
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/events/"))
+        .and(path("/whats-on/"))
         .respond_with(ResponseTemplate::new(200).set_body_string("should never be fetched"))
         .expect(0)
         .mount(&server)

@@ -3,16 +3,22 @@
 //!
 //! * robots.txt (checked 2026-11-09, saved as a fixture) is `User-agent: *`
 //!   / `Disallow: /admin/`.
-//! * No JSON-LD, so CSS. `/events/` shows the current week, Monday to
+//! * No JSON-LD, so CSS. `/whats-on/` shows the current week, Monday to
 //!   Sunday: one card a show (`#events .event-listing`: the event page
 //!   link, a "Tue 10th Nov - 8:00pm" banner, the title and an optional
 //!   series label such as "EFG LONDON JAZZ FESTIVAL"), and its "Next Week"
-//!   button links the following week (`/events/?d=2026-11-16`). The weeks
+//!   button links the following week (`/whats-on/?d=2026-11-16`). The weeks
 //!   are read in turn, at most [`MAX_WEEKS`], up to the first with no shows
 //!   (the programme ran about eight weeks ahead on 2026-11-09; past it the
 //!   page says "Check back soon"). The calendar also lists the nights the
 //!   club is shut ("Closed for Private Event", "Closed for the Holiday"):
 //!   those cards are dropped without reading their pages.
+//! * The calendar moved from `/events/` to `/whats-on/` (event pages from
+//!   `/events/view/` to `/whats-on/view/`) on 2026-12-05 with the same
+//!   markup (issue #477); `/events/` now redirects to a broken
+//!   `/what's-on/` that 404s. The 2026-11-09 fixtures had their links
+//!   rewritten to the new paths; `whats-on-2026-12-10.html` is the live
+//!   page saved after the move.
 //! * Each card's event page (at most [`MAX_DETAILS`] a run) gives the date
 //!   with its year and the time in London wall clock ("Friday 13th
 //!   November 2026 - 9:00 pm"; the banner leaves the year out), the
@@ -39,8 +45,8 @@ use crate::normalise::{
 };
 
 pub const KEY: &str = "606-club";
-pub const LISTING_PATH: &str = "/events/";
-const EVENT_PREFIX: &str = "/events/view/";
+pub const LISTING_PATH: &str = "/whats-on/";
+const EVENT_PREFIX: &str = "/whats-on/view/";
 /// At most this many weeks of the calendar a run.
 pub const MAX_WEEKS: usize = 10;
 /// At most this many event pages a run (about 50 shows on 2026-11-09).
@@ -412,7 +418,7 @@ mod tests {
         json!({
             "card": {
                 "slug": "x",
-                "url": "https://www.606club.co.uk/events/view/x/",
+                "url": "https://www.606club.co.uk/whats-on/view/x/",
                 "title": title,
                 "label": label,
             },
