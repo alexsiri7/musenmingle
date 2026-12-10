@@ -4,16 +4,17 @@ expression: listing_paths()
 ---
 [
   [
-    "/exhibitions/nigo-from-japan-with-love",
-    "/exhibitions/platform-simone-brewster",
-    "/exhibitions/designer-maker-user",
-    "/exhibitions/fables-for-our-time",
-    "/exhibitions/future-observatory-the-stone-demonstrator",
-    "/exhibitions/dwellings-rehomed"
+    "/exhibitions-and-displays/es-devlin-other-worlds",
+    "/exhibitions-and-displays/laika-presents-wildwood-the-exhibition",
+    "/exhibitions-and-displays/platform-simone-brewster",
+    "/exhibitions-and-displays/the-nue-black-aesthetic",
+    "/exhibitions-and-displays/future-observatory-a-matter-of-land",
+    "/exhibitions-and-displays/designer-maker-user",
+    "/exhibitions-and-displays/fables-for-our-time",
+    "/exhibitions-and-displays/future-observatory-the-stone-demonstrator",
+    "/exhibitions-and-displays/dwellings-rehomed"
   ],
   [
-    "/exhibitions/es-devlin-other-worlds",
-    "/exhibitions/laika-presents-wildwood-the-exhibition",
-    "/exhibitions/the-nue-black-aesthetic"
+    "/exhibitions-and-displays/the-lego-exhibition-building-worlds"
   ]
 ]
