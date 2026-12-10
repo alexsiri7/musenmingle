@@ -15,7 +15,7 @@ expression: out
       ],
       "price_text": "Free display Designer Maker User is free to enter. No pre-booking is needed.",
       "title": "Designer Maker User",
-      "url": "https://designmuseum.org/exhibitions/designer-maker-user"
+      "url": "https://designmuseum.org/exhibitions-and-displays/designer-maker-user"
     },
     "slug": "designer-maker-user"
   },
@@ -31,7 +31,7 @@ expression: out
       ],
       "price_text": "No pre-booking is required.",
       "title": "Dwellings, Rehomed",
-      "url": "https://designmuseum.org/exhibitions/dwellings-rehomed"
+      "url": "https://designmuseum.org/exhibitions-and-displays/dwellings-rehomed"
     },
     "slug": "dwellings-rehomed"
   },
@@ -57,7 +57,7 @@ expression: out
         "design"
       ],
       "title": "Es Devlin: Other Worlds",
-      "url": "https://designmuseum.org/exhibitions/es-devlin-other-worlds",
+      "url": "https://designmuseum.org/exhibitions-and-displays/es-devlin-other-worlds",
       "venue_name": "Design Museum"
     },
     "payload": {
@@ -70,7 +70,7 @@ expression: out
       ],
       "price_text": "Adult: From £17.09 Student/Concession: From £12.82 Child: From £8.55",
       "title": "Es Devlin: Other Worlds",
-      "url": "https://designmuseum.org/exhibitions/es-devlin-other-worlds"
+      "url": "https://designmuseum.org/exhibitions-and-displays/es-devlin-other-worlds"
     },
     "slug": "es-devlin-other-worlds"
   },
@@ -86,9 +86,49 @@ expression: out
       ],
       "price_text": null,
       "title": "Fables for our Time",
-      "url": "https://designmuseum.org/exhibitions/fables-for-our-time"
+      "url": "https://designmuseum.org/exhibitions-and-displays/fables-for-our-time"
     },
     "slug": "fables-for-our-time"
+  },
+  {
+    "event": {
+      "address": "224-238 Kensington High Street, London W8 6AG",
+      "all_day": true,
+      "category": "exhibition",
+      "dedupe_key": "future-observatory-matter-of-land|2026-11-19|design",
+      "description": "A free display of design research from field, forest and earth. Discover projects exploring regenerative design, practices of care, collaboration and material innovation. From construction to computing, how designers are designing directly with and for the land.",
+      "ends_at": "2027-10-30T23:00:00Z",
+      "image_url": "https://designmuseum.org/image/726dc1a8-9215-4d7a-b6c9-7ab6bce89c91?width=1920",
+      "lat": 51.4994,
+      "lng": -0.2006,
+      "price": {
+        "currency": null,
+        "is_free": true,
+        "max": "0",
+        "min": "0"
+      },
+      "starts_at": "2026-11-19T00:00:00Z",
+      "tags": [
+        "design",
+        "free-display"
+      ],
+      "title": "Future Observatory: A Matter of Land",
+      "url": "https://designmuseum.org/exhibitions-and-displays/future-observatory-a-matter-of-land",
+      "venue_name": "Design Museum"
+    },
+    "payload": {
+      "date_text": "Thursday 19 November 2026 – October 2027",
+      "description": "<p>A free display of design research from field, forest and earth. Discover projects exploring regenerative design, practices of care, collaboration and material innovation. From construction to computing, how designers are designing directly with and for the land.</p>\n",
+      "image_url": "https://designmuseum.org/image/726dc1a8-9215-4d7a-b6c9-7ab6bce89c91?width=1920",
+      "labels": [
+        "Free Display",
+        "Location: Level 2"
+      ],
+      "price_text": "The display will be open to visitors from 19 November 2026 to October 2027, in line with the museum's opening hours.",
+      "title": "Future Observatory: A Matter of Land",
+      "url": "https://designmuseum.org/exhibitions-and-displays/future-observatory-a-matter-of-land"
+    },
+    "slug": "future-observatory-a-matter-of-land"
   },
   {
     "event": null,
@@ -102,7 +142,7 @@ expression: out
       ],
       "price_text": "Please note that this is an external display located at the following address:",
       "title": "Future Observatory: The Stone Demonstrator",
-      "url": "https://designmuseum.org/exhibitions/future-observatory-the-stone-demonstrator"
+      "url": "https://designmuseum.org/exhibitions-and-displays/future-observatory-the-stone-demonstrator"
     },
     "slug": "future-observatory-the-stone-demonstrator"
   },
@@ -128,7 +168,7 @@ expression: out
         "design"
       ],
       "title": "LAIKA presents Wildwood: The Exhibition",
-      "url": "https://designmuseum.org/exhibitions/laika-presents-wildwood-the-exhibition",
+      "url": "https://designmuseum.org/exhibitions-and-displays/laika-presents-wildwood-the-exhibition",
       "venue_name": "Design Museum"
     },
     "payload": {
@@ -141,48 +181,9 @@ expression: out
       ],
       "price_text": "Adult: From £15.29 Student/Concession: From £11.47 Child: From £7.65",
       "title": "LAIKA presents Wildwood: The Exhibition",
-      "url": "https://designmuseum.org/exhibitions/laika-presents-wildwood-the-exhibition"
+      "url": "https://designmuseum.org/exhibitions-and-displays/laika-presents-wildwood-the-exhibition"
     },
     "slug": "laika-presents-wildwood-the-exhibition"
-  },
-  {
-    "event": {
-      "address": "224-238 Kensington High Street, London W8 6AG",
-      "all_day": true,
-      "category": "exhibition",
-      "dedupe_key": "nigo-from-japan-with-love|2026-05-01|design",
-      "description": "Explore the vision and legacy of Japanese designer and creative director NIGO – from street style to music and beyond, in the first UK exhibition showcasing his multifaceted creative work, alongside vintage objects and traditional crafts from his personal collection.",
-      "ends_at": "2026-10-03T23:00:00Z",
-      "image_url": "https://designmuseum.org/image/9f82f5ba-e557-4bf9-81ad-f20ee212954b?width=1920",
-      "lat": 51.4994,
-      "lng": -0.2006,
-      "price": {
-        "currency": "GBP",
-        "is_free": false,
-        "max": "15.29",
-        "min": "7.65"
-      },
-      "starts_at": "2026-04-30T23:00:00Z",
-      "tags": [
-        "design"
-      ],
-      "title": "NIGO: From Japan with Love",
-      "url": "https://designmuseum.org/exhibitions/nigo-from-japan-with-love",
-      "venue_name": "Design Museum"
-    },
-    "payload": {
-      "date_text": "1 May – 4 October 2026",
-      "description": "<p>Explore the vision and legacy of Japanese designer and creative director NIGO – from street style to music and beyond, in the first UK exhibition showcasing his multifaceted creative work, alongside vintage objects and traditional crafts from his personal collection.</p>\n",
-      "image_url": "https://designmuseum.org/image/9f82f5ba-e557-4bf9-81ad-f20ee212954b?width=1920",
-      "labels": [
-        "Exhibition",
-        "Book now"
-      ],
-      "price_text": "Adult: From £15.29 Child: From £7.65 Student/Concession: From £11.47",
-      "title": "NIGO: From Japan with Love",
-      "url": "https://designmuseum.org/exhibitions/nigo-from-japan-with-love"
-    },
-    "slug": "nigo-from-japan-with-love"
   },
   {
     "event": {
@@ -207,7 +208,7 @@ expression: out
         "free-display"
       ],
       "title": "PLATFORM: Simone Brewster",
-      "url": "https://designmuseum.org/exhibitions/platform-simone-brewster",
+      "url": "https://designmuseum.org/exhibitions-and-displays/platform-simone-brewster",
       "venue_name": "Design Museum"
     },
     "payload": {
@@ -220,9 +221,48 @@ expression: out
       ],
       "price_text": "A free display located at the museum's Level 1, open to the public from 13 February 2026 until January 2027.",
       "title": "PLATFORM: Simone Brewster",
-      "url": "https://designmuseum.org/exhibitions/platform-simone-brewster"
+      "url": "https://designmuseum.org/exhibitions-and-displays/platform-simone-brewster"
     },
     "slug": "platform-simone-brewster"
+  },
+  {
+    "event": {
+      "address": "224-238 Kensington High Street, London W8 6AG",
+      "all_day": true,
+      "category": "exhibition",
+      "dedupe_key": "lego-exhibition-building-worlds|2027-05-31|design",
+      "description": "Opening in May, this major exhibition will chart how the LEGO® brand became a global phenomenon inspiring imaginations around the world, from humble beginnings in Denmark to the homes of millions.",
+      "ends_at": "2028-04-22T23:00:00Z",
+      "image_url": "https://designmuseum.org/image/7cae519e-aec1-4d74-a4ce-ef88a1c46603?width=1920",
+      "lat": 51.4994,
+      "lng": -0.2006,
+      "price": {
+        "currency": null,
+        "is_free": false,
+        "max": null,
+        "min": null
+      },
+      "starts_at": "2027-05-30T23:00:00Z",
+      "tags": [
+        "design"
+      ],
+      "title": "The LEGO ® Exhibition: Building Worlds",
+      "url": "https://designmuseum.org/exhibitions-and-displays/the-lego-exhibition-building-worlds",
+      "venue_name": "Design Museum"
+    },
+    "payload": {
+      "date_text": "31 May 2027 – 23 April 2028; Members' Preview on 28 – 30 May 2027",
+      "description": "<p>Opening in May, this major exhibition will chart how the LEGO® brand became a global phenomenon inspiring imaginations around the world, from humble beginnings in Denmark to the homes of millions.</p>\n",
+      "image_url": "https://designmuseum.org/image/7cae519e-aec1-4d74-a4ce-ef88a1c46603?width=1920",
+      "labels": [
+        "Future Exhibition",
+        "Coming May 2027"
+      ],
+      "price_text": null,
+      "title": "The LEGO ® Exhibition: Building Worlds",
+      "url": "https://designmuseum.org/exhibitions-and-displays/the-lego-exhibition-building-worlds"
+    },
+    "slug": "the-lego-exhibition-building-worlds"
   },
   {
     "event": {
@@ -246,7 +286,7 @@ expression: out
         "design"
       ],
       "title": "The Nue Black Aesthetic",
-      "url": "https://designmuseum.org/exhibitions/the-nue-black-aesthetic",
+      "url": "https://designmuseum.org/exhibitions-and-displays/the-nue-black-aesthetic",
       "venue_name": "Design Museum"
     },
     "payload": {
@@ -259,7 +299,7 @@ expression: out
       ],
       "price_text": "Adult: From £15.29 Student/Concession: From £11.47 Child: From £7.65",
       "title": "The Nue Black Aesthetic",
-      "url": "https://designmuseum.org/exhibitions/the-nue-black-aesthetic"
+      "url": "https://designmuseum.org/exhibitions-and-displays/the-nue-black-aesthetic"
     },
     "slug": "the-nue-black-aesthetic"
   }
