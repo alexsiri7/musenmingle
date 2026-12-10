@@ -574,9 +574,19 @@ mod tests {
         ] {
             assert_eq!(sidebar(location).as_deref(), Some(location));
         }
-        for not_a_location in ["£12 p/p", "Suitable for ages 8-12", "18:00 - 19:30", ""] {
+        for not_a_location in [
+            "£12 p/p",
+            "Suitable for ages 8-12",
+            "18:00 - 19:30",
+            "",
+            "Also livestreamed online",
+        ] {
             assert_eq!(sidebar(not_a_location), None, "{not_a_location}");
         }
+        assert!(is_online_location("ONLINE"));
+        let hybrid = "Royal Academy of Arts, London, W1J 0PE (also livestreamed online)";
+        assert_eq!(sidebar(hybrid).as_deref(), Some(hybrid));
+        assert!(!is_online_location(hybrid));
     }
 
     #[test]
