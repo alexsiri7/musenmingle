@@ -35,8 +35,10 @@
 //!   the "Event Info" sidebar. A location naming the Soane or Lincoln's Inn
 //!   (the museum and its No. 14 annex) is the museum; any other line with a
 //!   postcode becomes the venue ("name (entrance), address…", the entrance
-//!   dropped so the name matches other listings) with no coordinates; a line
-//!   that is neither is an error, since it means the sidebar has changed.
+//!   dropped so the name matches other listings) with no coordinates; a
+//!   location of just "Online" (the online Borthwick Lectures, #475) is
+//!   skipped; a line that is none of these is an error, since it means the
+//!   sidebar has changed.
 //!   Exhibitions are in the museum unless their teaser says they tour (and
 //!   those are skipped), so they need no detail page.
 
@@ -173,15 +175,21 @@ fn at_museum(location: &str) -> bool {
     l.contains("soane") || l.contains("lincoln's inn")
 }
 
+/// Whether a location line says the event is online only.
+fn is_online_location(location: &str) -> bool {
+    location.eq_ignore_ascii_case("online")
+}
+
 /// The location line of a detail page: the last paragraph of the "Event
 /// Info" sidebar. It follows the time, price and age lines, so one that
-/// neither names the museum nor carries a postcode is not a location.
+/// neither names the museum, carries a postcode nor says "Online" is not a
+/// location.
 pub fn parse_detail_location(html: &str) -> Option<String> {
     let doc = Html::parse_document(html);
     doc.select(&selector("aside.o-sidebar__info-box > p"))
         .next_back()
         .map(element_text)
-        .filter(|t| at_museum(t) || postcode_outward(t).is_some())
+        .filter(|t| at_museum(t) || postcode_outward(t).is_some() || is_online_location(t))
 }
 
 fn is_online_only(price_text: Option<&str>, teaser: Option<&str>) -> bool {
@@ -402,6 +410,7 @@ impl Source for SoaneMuseum {
             let id = &raw.source_event_id;
             match ctx.get_text(&card_url).await {
                 Ok(html) => match parse_detail_location(&html) {
+                    Some(location) if is_online_location(&location) => {}
                     Some(location) => {
                         raw.payload["location"] = json!(location);
                         out.push(raw);
@@ -561,6 +570,7 @@ mod tests {
             "Art Room at No. 14 Lincoln's Inn Fields.",
             "Sir John Soane's Museum",
             "Royal Academy of Arts, 6 Burlington Gardens, Mayfair, London, W1J 0PE",
+            "Online",
         ] {
             assert_eq!(sidebar(location).as_deref(), Some(location));
         }
