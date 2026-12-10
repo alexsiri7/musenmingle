@@ -2,7 +2,8 @@
 //! and an end-to-end fetch against wiremock.
 //!
 //! The three listing pages are saved in full, plus the detail page of every
-//! in-scope non-exhibition card (the only detail pages the scraper fetches).
+//! in-scope non-exhibition card (the only detail pages the scraper fetches),
+//! and, under `online/`, the detail pages of two online-only talks.
 
 mod common;
 
@@ -342,4 +343,59 @@ async fn cards_with_bad_times_or_sidebars_become_errors() {
         ctx.take_errors(),
         ["whats-on/priced-talk: no location on the detail page"]
     );
+}
+
+#[tokio::test]
+async fn online_only_talks_are_skipped_without_errors() {
+    // The Borthwick Lectures (#475) are talks whose sidebar location is
+    // "Online": out of scope, not a sidebar change.
+    const ONLINE: &[&str] = &[
+        "death-legacy-and-reflections-ruin-the-borthwick-lectures",
+        "real-thing-authenticity-and-imitation-the-borthwick-lectures",
+    ];
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/robots.txt"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_string(fixture(&format!("{DIR}/robots.txt"))),
+        )
+        .mount(&server)
+        .await;
+    let cards: String = ONLINE
+        .iter()
+        .map(|slug| {
+            format!(
+                r#"<article about="/whats-on/{slug}"><div class="o-teaser">
+                <span class="o-teaser__event-type">Talks</span>
+                <div class="o-teaser__content"><h2 class="o-teaser__title"><a href="/whats-on/{slug}">{slug}</a></h2>
+                <div class="o-teaser__date"><p><time datetime="2027-02-10T19:00:00Z">10 February, 2027</time></p></div>
+                </div></div></article>"#
+            )
+        })
+        .collect();
+    Mock::given(method("GET"))
+        .and(path("/whats-on"))
+        .respond_with(ResponseTemplate::new(200).set_body_string(format!(
+            r#"<html><body><div class="o-view__listing">{cards}</div></body></html>"#
+        )))
+        .mount(&server)
+        .await;
+    for slug in ONLINE {
+        let html = fixture(&format!("{DIR}/online/{slug}.html"));
+        assert_eq!(parse_detail_location(&html).as_deref(), Some("Online"));
+        Mock::given(method("GET"))
+            .and(path(format!("/whats-on/{slug}")))
+            .respond_with(ResponseTemplate::new(200).set_body_string(html))
+            .expect(1)
+            .mount(&server)
+            .await;
+    }
+
+    let ctx = FetchContext::new_allowing_loopback(RateLimitConfig::disabled()).unwrap();
+    let s = SoaneMuseum::new(server.uri().parse().unwrap());
+    let raws = s.fetch(&ctx).await.expect("fetch");
+
+    assert!(raws.is_empty());
+    let errors = ctx.take_errors();
+    assert!(errors.is_empty(), "{errors:?}");
 }
