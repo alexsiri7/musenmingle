@@ -81,8 +81,8 @@ fn element_text(e: ElementRef<'_>) -> String {
     clean_text(&e.text().collect::<Vec<_>>().join(" "))
 }
 
-/// Extract exhibition paths (`/exhibitions-and-displays/<slug>`) from the cards of a
-/// listing page, in document order, de-duplicated.
+/// Extract exhibition paths (`/exhibitions-and-displays/<slug>`) from the
+/// cards of a listing page, in document order, de-duplicated.
 pub fn parse_listing(html: &str) -> Vec<String> {
     let doc = Html::parse_document(html);
     let base = Url::parse(SITE).expect("valid url");
