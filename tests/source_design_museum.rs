@@ -13,9 +13,9 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 
 const DIR: &str = "scrapers/design-museum";
 const LISTINGS: &[(&str, &str)] = &[
-    ("/exhibitions", "exhibitions.html"),
+    ("/exhibitions-and-displays", "exhibitions.html"),
     (
-        "/exhibitions/future-exhibitions-and-displays",
+        "/exhibitions-and-displays/future-exhibitions-and-displays",
         "future-exhibitions-and-displays.html",
     ),
 ];
@@ -58,7 +58,8 @@ fn normalised_output_snapshot() {
     let mut out = Vec::new();
     for slug in detail_slugs() {
         let html = fixture(&format!("{DIR}/detail/{slug}.html"));
-        let raw = parse_detail(&html, &format!("/exhibitions/{slug}")).expect("detail parses");
+        let raw = parse_detail(&html, &format!("/exhibitions-and-displays/{slug}"))
+            .expect("detail parses");
         out.push(serde_json::json!({
             "slug": slug,
             "payload": raw.payload,
@@ -106,12 +107,12 @@ async fn fetches_listings_and_details_via_fetch_context() {
         panic!("need at least three detail fixtures");
     };
     Mock::given(method("GET"))
-        .and(path(format!("/exhibitions/{broken}")))
+        .and(path(format!("/exhibitions-and-displays/{broken}")))
         .respond_with(ResponseTemplate::new(500))
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path(format!("/exhibitions/{malformed}")))
+        .and(path(format!("/exhibitions-and-displays/{malformed}")))
         .respond_with(
             ResponseTemplate::new(200)
                 .set_body_string("<html><body>not an exhibition page</body></html>"),
@@ -121,7 +122,7 @@ async fn fetches_listings_and_details_via_fetch_context() {
         .await;
     for slug in ok {
         Mock::given(method("GET"))
-            .and(path(format!("/exhibitions/{slug}")))
+            .and(path(format!("/exhibitions-and-displays/{slug}")))
             .respond_with(
                 ResponseTemplate::new(200)
                     .set_body_string(fixture(&format!("{DIR}/detail/{slug}.html"))),
@@ -157,13 +158,14 @@ async fn robots_disallow_blocks_the_scraper() {
     Mock::given(method("GET"))
         .and(path("/robots.txt"))
         .respond_with(
-            ResponseTemplate::new(200)
-                .set_body_string("User-agent: MuseNMingleBot\nDisallow: /exhibitions\n"),
+            ResponseTemplate::new(200).set_body_string(
+                "User-agent: MuseNMingleBot\nDisallow: /exhibitions-and-displays\n",
+            ),
         )
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/exhibitions"))
+        .and(path("/exhibitions-and-displays"))
         .respond_with(ResponseTemplate::new(200).set_body_string("should never be fetched"))
         .expect(0)
         .mount(&server)

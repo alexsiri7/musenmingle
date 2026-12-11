@@ -1,21 +1,25 @@
 //! Design Museum (Kensington High Street) — hand-written scraper over the
 //! exhibition pages' HTML.
 //!
-//! * robots.txt (checked 2026-09-26, saved as a fixture): `User-agent: *` /
-//!   `Allow: /`, so `/exhibitions` is allowed.
+//! * robots.txt (checked 2026-12-10, saved as a fixture): `User-agent: *` /
+//!   `Allow: /`, so `/exhibitions-and-displays` is allowed.
 //! * There is no schema.org JSON-LD on the listing or detail pages, so CSS
-//!   selectors are used. The current programme is on `/exhibitions` and the
-//!   upcoming one on `/exhibitions/future-exhibitions-and-displays`; both
-//!   link to detail pages (`/exhibitions/<slug>`) via `.page-item` cards.
+//!   selectors are used. The current programme is on
+//!   `/exhibitions-and-displays` and the upcoming one on
+//!   `/exhibitions-and-displays/future-exhibitions-and-displays`; both link
+//!   to detail pages (`/exhibitions-and-displays/<slug>`) via `.page-item`
+//!   cards. (Until December 2026 the section was `/exhibitions`, which now
+//!   redirects.)
 //!   Listing cards only say "Until 4 October 2026", so every detail page is
 //!   fetched for its header date range (`section.page-description time.date`).
 //!   Other `<time>` elements on detail pages belong to related-event teasers
 //!   and are ignored.
 //! * Exhibitions are date-only ranges ("1 May – 4 October 2026", "13 February
 //!   2026 – January 2027", "Friday 19 November 2026 – October 2027"; a
-//!   leading weekday is ignored). A start without a year takes the end's
-//!   year (the year before if that would put it after the end); a month-only
-//!   end is the last day of that month. Both ends are stored as London midnight of their
+//!   leading weekday is ignored, as is a note after a `;`, e.g. a members'
+//!   preview). A start without a year takes the end's year (the year before
+//!   if that would put it after the end); a month-only end is the last day of
+//!   that month. Both ends are stored as London midnight of their
 //!   day, as for Somerset House.
 //! * Open-ended items (the permanent collection "Open daily", "Until June
 //!   2027" with no start, "From December 2025 - …") and pages without a header
@@ -41,11 +45,12 @@ use crate::normalise::{clean_description, clean_text, dedupe_key, london_to_utc,
 pub const KEY: &str = "design-museum";
 /// Upper bound on detail pages fetched per run (≈ 40 s at 1 req / 2 s).
 pub const MAX_DETAIL_PAGES: usize = 20;
+const SECTION: &str = "/exhibitions-and-displays";
 const LISTING_PATHS: &[&str] = &[
-    "/exhibitions",
-    "/exhibitions/future-exhibitions-and-displays",
+    SECTION,
+    "/exhibitions-and-displays/future-exhibitions-and-displays",
 ];
-/// `/exhibitions/<slug>` pages that are hubs, not exhibitions.
+/// `/exhibitions-and-displays/<slug>` pages that are hubs, not exhibitions.
 const HUB_SLUGS: &[&str] = &[
     "future-exhibitions-and-displays",
     "touring-exhibitions",
@@ -76,8 +81,8 @@ fn element_text(e: ElementRef<'_>) -> String {
     clean_text(&e.text().collect::<Vec<_>>().join(" "))
 }
 
-/// Extract exhibition paths (`/exhibitions/<slug>`) from the cards of a
-/// listing page, in document order, de-duplicated.
+/// Extract exhibition paths (`/exhibitions-and-displays/<slug>`) from the
+/// cards of a listing page, in document order, de-duplicated.
 pub fn parse_listing(html: &str) -> Vec<String> {
     let doc = Html::parse_document(html);
     let base = Url::parse(SITE).expect("valid url");
@@ -89,7 +94,11 @@ pub fn parse_listing(html: &str) -> Vec<String> {
         if u.host_str() != Some("designmuseum.org") || u.query().is_some() {
             continue;
         }
-        let Some(slug) = u.path().strip_prefix("/exhibitions/") else {
+        let Some(slug) = u
+            .path()
+            .strip_prefix(SECTION)
+            .and_then(|p| p.strip_prefix('/'))
+        else {
             continue;
         };
         let valid = !slug.is_empty()
@@ -97,7 +106,7 @@ pub fn parse_listing(html: &str) -> Vec<String> {
                 .chars()
                 .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
             && !HUB_SLUGS.contains(&slug);
-        let path = format!("/exhibitions/{slug}");
+        let path = format!("{SECTION}/{slug}");
         if valid && !out.contains(&path) {
             out.push(path);
         }
@@ -155,7 +164,8 @@ pub fn parse_detail(html: &str, path: &str) -> Option<RawEvent> {
     })
 }
 
-/// Parse a header date range into its first and last day. `Ok(None)` for
+/// Parse a header date range into its first and last day, ignoring a note
+/// after a `;` ("…; Members' Preview on 28 – 30 May 2027"). `Ok(None)` for
 /// open-ended text ("Until …", "From …", "Open daily").
 pub fn parse_date_range(text: &str) -> Result<Option<(NaiveDate, NaiveDate)>, SourceError> {
     let lower = text.to_lowercase();
@@ -166,9 +176,10 @@ pub fn parse_date_range(text: &str) -> Result<Option<(NaiveDate, NaiveDate)>, So
         return Ok(None);
     }
     let err = || SourceError::Parse(format!("unrecognised date range {text:?}"));
+    let (range, _note) = text.split_once(';').unwrap_or((text, ""));
     let (start, end) = [" – ", " — ", " - "]
         .iter()
-        .find_map(|sep| text.split_once(sep))
+        .find_map(|sep| range.split_once(sep))
         .ok_or_else(err)?;
     let end = parse_day(end.trim())
         .or_else(|| last_day_of_month(end.trim()))
@@ -365,6 +376,10 @@ mod tests {
         assert_eq!(
             range("Sunday 1 November – 4 February 2027"),
             pair("2026-11-01", "2027-02-04")
+        );
+        assert_eq!(
+            range("31 May 2027 – 23 April 2028; Members' Preview on 28 – 30 May 2027"),
+            pair("2027-05-31", "2028-04-23")
         );
     }
 
