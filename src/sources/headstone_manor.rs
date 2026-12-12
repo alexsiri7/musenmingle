@@ -145,11 +145,12 @@ fn valid_path(path: &str) -> bool {
     })
 }
 
-/// The site-relative path of an on-site link, without a trailing slash.
+/// The site-relative path of an on-site link, without a trailing slash. The
+/// site sometimes appends tracking parameters (`fbclid`, `utm_…`, `dm_i`) to
+/// its own links; pages are addressed by path alone, so the query is dropped.
 fn on_site_path(href: &str) -> Option<String> {
     let u = site().join(href).ok()?;
-    (u.host_str() == Some("headstonemanor.org") && u.query().is_none())
-        .then(|| u.path().trim_end_matches('/').to_string())
+    (u.host_str() == Some("headstonemanor.org")).then(|| u.path().trim_end_matches('/').to_string())
 }
 
 fn parse_card(a: ElementRef<'_>) -> Result<Card, String> {
@@ -723,6 +724,20 @@ mod tests {
         let last =
             parse_listing(r#"<html><body><a class="c-pagination__next">Next</a></body></html>"#);
         assert!(last.problems.is_empty());
+    }
+
+    #[test]
+    fn tracking_parameters_on_links_are_ignored() {
+        let listing = parse_listing(
+            r#"<html><body>
+            <a class="c-media--event" href="https://headstonemanor.org/events/tuesday-talk?dm_i=1&amp;dm_t=2"><span class="c-media__title">Talk</span></a>
+            <a class="c-pagination__next" href="https://headstonemanor.org/whats-on/page-3?fbclid=abc&amp;utm_source=x">Next</a>
+            </body></html>"#,
+        );
+        assert!(listing.problems.is_empty(), "{:?}", listing.problems);
+        assert_eq!(listing.next_path.as_deref(), Some("/whats-on/page-3/"));
+        assert_eq!(listing.cards.len(), 1);
+        assert_eq!(listing.cards[0].path, "/events/tuesday-talk");
     }
 
     #[test]
