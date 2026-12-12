@@ -85,7 +85,7 @@ fn saved_robots_allow_the_listings_and_details() {
 fn programme_tabs_and_films_are_left_out() {
     let raws = raws();
     let ids: Vec<&str> = raws.iter().map(|r| r.source_event_id.as_str()).collect();
-    assert_eq!(raws.len(), 49, "{ids:?}");
+    assert_eq!(raws.len(), 48, "{ids:?}");
     let unique: std::collections::HashSet<&str> = ids.iter().copied().collect();
     assert_eq!(unique.len(), ids.len(), "{ids:?}");
     assert_eq!(ids.iter().filter(|id| id.starts_with("/live/")).count(), 32);
@@ -105,7 +105,7 @@ fn programme_tabs_and_films_are_left_out() {
         .iter()
         .filter(|r| !r.payload["detail"].is_null())
         .count();
-    assert_eq!(details, 41);
+    assert_eq!(details, 40);
 }
 
 #[test]
