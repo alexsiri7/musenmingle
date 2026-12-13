@@ -43,17 +43,23 @@
 //! * The flagship exhibitions are not grid cards: they appear only in the
 //!   page's "Current" and "Upcoming" exhibition carousels
 //!   (`a.exhibiton-carousel-card`, the site's spelling), whose cards say
-//!   only "Closes …" or "Opens …" (scraper check of 2026-11-04, #397). So
-//!   each carousel exhibition's own page (`/exhibitions/<slug>`, allowed by
-//!   robots.txt) is fetched for its JSON-LD `ExhibitionEvent`: date-only
-//!   `startDate`/`endDate` and the `Offer` (`price` a number such as `28.0`;
-//!   no offer while tickets are "available soon"; on presale an empty
-//!   `"price": ,`, invalid JSON that `fill_empty_price` reads as no
-//!   price, #443). Title, type, date line, venue and image come from the
-//!   card, so the payload has the grid's shape. A carousel exhibition that is also a grid card is left to the
-//!   grid; at most [`MAX_EXHIBITION_PAGES`] pages are fetched, and a page
-//!   that fails or has no JSON-LD event is a reported error, not a failed
-//!   run.
+//!   only "Closes …" or "Opens …" (scraper check of 2026-11-04, #397). Some
+//!   events, too, appear only in the "Featured" carousel
+//!   (`a.featured-events-carousel-card`, same card markup), such as the talk
+//!   "Songs My Father Taught Me" (scraper check of 2026-12-13, #485). So
+//!   each carousel card's own page (`/exhibitions/<slug>`, `/event/<id>/…`,
+//!   allowed by robots.txt) is fetched for its JSON-LD event: for
+//!   exhibitions an `ExhibitionEvent` with date-only `startDate`/`endDate`,
+//!   for events an `Event` with the grid's time stamps
+//!   (`2027-01-09 13:30:00 +0000`), and the `Offer` (`price` a number such
+//!   as `28.0` or a string such as `"20.0"`; no offer while tickets are
+//!   "available soon"; on presale an empty `"price": ,`, invalid JSON that
+//!   `fill_empty_price` reads as no price, #443). Title, type, date line,
+//!   venue and image come from the card, so the payload has the grid's
+//!   shape and goes through the same rules. A carousel card that is also a
+//!   grid card is left to the grid; at most [`MAX_CAROUSEL_PAGES`] pages are
+//!   fetched, and a page that fails or has no JSON-LD event is a reported
+//!   error, not a failed run.
 //! * Content policy (seed): facts + link only; see the migration.
 
 use std::str::FromStr;
@@ -75,8 +81,9 @@ use crate::normalise::{
 pub const KEY: &str = "vam";
 const LISTING_PATH: &str = "/whatson";
 const SITE: &str = "https://www.vam.ac.uk";
-/// Upper bound on exhibition pages fetched per run (the carousels hold ~9).
-pub const MAX_EXHIBITION_PAGES: usize = 20;
+/// Upper bound on carousel pages fetched per run (the exhibition carousels
+/// hold ~9 cards, the featured one 5, mostly grid cards too).
+pub const MAX_CAROUSEL_PAGES: usize = 20;
 /// A card's visible date line and venue label, on grid and carousel cards.
 const DATE_LINE: &str = ".b-icon-list__icon--calendar .b-icon-list__item-text";
 const PIN_LABEL: &str = ".b-icon-list__icon--pin .b-icon-list__item-text";
@@ -218,10 +225,10 @@ pub fn parse_listing(html: &str) -> Vec<RawEvent> {
     out
 }
 
-/// Parse the exhibition carousels of the `/whatson` listing into one
-/// [`RawEvent`] per exhibition, in document order, without the dates and
-/// price only its page has (see [`with_exhibition_page`]).
-pub fn parse_exhibition_carousels(html: &str) -> Vec<RawEvent> {
+/// Parse the exhibition and featured carousels of the `/whatson` listing
+/// into one [`RawEvent`] per card, in document order, without the dates and
+/// price only its page has (see [`with_event_page`]).
+pub fn parse_carousels(html: &str) -> Vec<RawEvent> {
     let doc = Html::parse_document(html);
     let base = Url::parse(SITE).expect("valid url");
     let title_sel = selector("h3.b-card__heading");
@@ -230,7 +237,9 @@ pub fn parse_exhibition_carousels(html: &str) -> Vec<RawEvent> {
     let pin_sel = selector(PIN_LABEL);
     let image_sel = selector("img.b-card__image");
     let mut out: Vec<RawEvent> = Vec::new();
-    for card in doc.select(&selector("a.exhibiton-carousel-card[href]")) {
+    for card in doc.select(&selector(
+        "a.exhibiton-carousel-card[href], a.featured-events-carousel-card[href]",
+    )) {
         let Some(url) = card.value().attr("href").and_then(|h| base.join(h).ok()) else {
             continue;
         };
@@ -269,9 +278,9 @@ pub fn parse_exhibition_carousels(html: &str) -> Vec<RawEvent> {
     out
 }
 
-/// Complete a carousel exhibition with the dates and price of its page's
-/// JSON-LD event; `None` if the page has none.
-pub fn with_exhibition_page(mut raw: RawEvent, html: &str) -> Option<RawEvent> {
+/// Complete a carousel card with the dates and price of its page's JSON-LD
+/// event; `None` if the page has none.
+pub fn with_event_page(mut raw: RawEvent, html: &str) -> Option<RawEvent> {
     let event = jsonld::extract_events(&Html::parse_document(&fill_empty_price(html)))
         .into_iter()
         .next()?;
@@ -497,22 +506,22 @@ impl Source for Vam {
                 "no microdata events found on /whatson".into(),
             ));
         }
-        let exhibitions: Vec<RawEvent> = parse_exhibition_carousels(&html)
+        let carousels: Vec<RawEvent> = parse_carousels(&html)
             .into_iter()
             .filter(|c| !raws.iter().any(|r| r.source_event_id == c.source_event_id))
-            .take(MAX_EXHIBITION_PAGES)
+            .take(MAX_CAROUSEL_PAGES)
             .collect();
-        for raw in exhibitions {
+        for raw in carousels {
             let id = raw.source_event_id.clone();
             let page = match self.base_url.join(&format!("/{id}")) {
                 Ok(page) => page,
                 Err(e) => {
-                    ctx.report_error(format!("bad exhibition path {id}: {e}"));
+                    ctx.report_error(format!("bad carousel path {id}: {e}"));
                     continue;
                 }
             };
             match ctx.get_text(&page).await {
-                Ok(html) => match with_exhibition_page(raw, &html) {
+                Ok(html) => match with_event_page(raw, &html) {
                     Some(raw) => raws.push(raw),
                     None => ctx.report_error(format!("{id}: no JSON-LD event")),
                 },

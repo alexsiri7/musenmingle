@@ -1,0 +1,21 @@
+---
+source: tests/source_vam.rs
+expression: "serde_json::json!({\n    \"id\": raw.source_event_id, \"title\": e.title, \"type\": raw.payload[\"type\"],\n    \"venue\": e.venue_name, \"date_text\": raw.payload[\"date_text\"], \"starts_at\":\n    e.starts_at, \"ends_at\": e.ends_at, \"all_day\": e.all_day, \"category\":\n    e.category, \"price\": e.price,\n})"
+---
+{
+  "all_day": false,
+  "category": "talk",
+  "date_text": "Saturday, 9 January 2027",
+  "ends_at": "2027-01-09T17:00:00Z",
+  "id": "event/mylGBkEBR4D/p26056-songs-my-father-taught-me",
+  "price": {
+    "currency": "GBP",
+    "is_free": false,
+    "max": "20",
+    "min": "20"
+  },
+  "starts_at": "2027-01-09T13:30:00Z",
+  "title": "Songs My Father Taught Me",
+  "type": "Talk",
+  "venue": "V&A South Kensington"
+}

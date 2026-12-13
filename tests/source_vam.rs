@@ -9,9 +9,7 @@ use musenmingle::config::RateLimitConfig;
 use musenmingle::fetch::FetchContext;
 use musenmingle::model::Category;
 use musenmingle::normalise::london_date;
-use musenmingle::sources::vam::{
-    Vam, parse_exhibition_carousels, parse_listing, with_exhibition_page,
-};
+use musenmingle::sources::vam::{Vam, parse_carousels, parse_listing, with_event_page};
 use musenmingle::sources::{Source, jsonld};
 use rust_decimal::Decimal;
 use scraper::Html;
@@ -31,6 +29,9 @@ const CAROUSEL_SLUGS: [&str; 9] = [
     "sculpture-in-clay",
     "chintz",
 ];
+
+/// The talk only in the featured carousel of `qa-2026-12-13.html` (#485).
+const SONGS_ID: &str = "event/mylGBkEBR4D/p26056-songs-my-father-taught-me";
 
 fn source() -> Vam {
     Vam::new("https://www.vam.ac.uk".parse().unwrap())
@@ -178,7 +179,11 @@ fn qa_2026_11_04_page_values() {
     let s = source();
     let listing = fixture(&format!("{DIR}/qa-2026-11-04.html"));
     let grid = parse_listing(&listing);
-    let carousels = parse_exhibition_carousels(&listing);
+    // The featured carousel's cards are all grid cards on this listing.
+    let carousels: Vec<_> = parse_carousels(&listing)
+        .into_iter()
+        .filter(|c| grid.iter().all(|g| g.source_event_id != c.source_event_id))
+        .collect();
     let ids: Vec<String> = CAROUSEL_SLUGS
         .iter()
         .map(|slug| format!("exhibitions/{slug}"))
@@ -192,13 +197,8 @@ fn qa_2026_11_04_page_values() {
     );
     let mut out = Vec::new();
     for (slug, raw) in CAROUSEL_SLUGS.iter().zip(carousels) {
-        assert!(
-            grid.iter()
-                .all(|g| g.source_event_id != raw.source_event_id),
-            "{slug} is a grid card"
-        );
         let page = fixture(&format!("{DIR}/exhibitions/{slug}.html"));
-        let raw = with_exhibition_page(raw, &page).expect("JSON-LD event");
+        let raw = with_event_page(raw, &page).expect("JSON-LD event");
         let e = s.normalise(&raw).expect("normalise").expect("kept");
         assert!(e.all_day, "{slug}");
         assert_eq!(e.category, Category::Exhibition, "{slug}");
@@ -252,14 +252,14 @@ fn qa_2026_11_04_page_values() {
 fn issue_443_presale_offer_without_a_price() {
     let page = fixture(&format!("{DIR}/exhibitions/punk-to-pop-2026-11-12.html"));
     assert!(jsonld::extract_events(&Html::parse_document(&page)).is_empty());
-    let raw = parse_exhibition_carousels(&fixture(&format!("{DIR}/qa-2026-11-04.html")))
+    let raw = parse_carousels(&fixture(&format!("{DIR}/qa-2026-11-04.html")))
         .into_iter()
         .find(|r| r.source_event_id == "exhibitions/punk-to-pop")
         .unwrap();
     // Only the price is repaired: another empty value is still no event.
     let empty_end = page.replace(r#""endDate": "2027-03-21""#, r#""endDate": "#);
-    assert!(with_exhibition_page(raw.clone(), &empty_end).is_none());
-    let raw = with_exhibition_page(raw, &page).expect("JSON-LD event");
+    assert!(with_event_page(raw.clone(), &empty_end).is_none());
+    let raw = with_event_page(raw, &page).expect("JSON-LD event");
     assert!(raw.payload["price"].is_null());
     assert_eq!(raw.payload["currency"], "GBP");
     let e = source().normalise(&raw).expect("normalise").expect("kept");
@@ -273,22 +273,105 @@ fn issue_443_presale_offer_without_a_price() {
     assert_eq!(e.price.min, None);
 }
 
-#[tokio::test]
-async fn fetches_the_listing_via_fetch_context() {
-    let server = MockServer::start().await;
-    // The site's rules, without its `Crawl-delay: 2` (FetchContext honours
-    // it, which would add 2 s per exhibition page).
-    let robots: String = fixture(&format!("{DIR}/robots.txt"))
+/// Issue #485: the scraper check of 2026-12-13 found the talk "Songs My
+/// Father Taught Me" missed. It is not a grid card: it appears only in the
+/// listing's "Featured" carousel, so its times and price come from its
+/// event page. Expected values are the page's ("Saturday, 9 January 2027
+/// 13.30 – 17.00", "Tickets cost £20.00").
+#[test]
+fn qa_2026_12_13_page_values() {
+    let listing = fixture(&format!("{DIR}/qa-2026-12-13.html"));
+    let grid = parse_listing(&listing);
+    let raw = parse_carousels(&listing)
+        .into_iter()
+        .find(|r| r.source_event_id == SONGS_ID)
+        .expect("in the featured carousel");
+    assert!(grid.iter().all(|g| g.source_event_id != SONGS_ID));
+    let page = fixture(&format!("{DIR}/events/songs-my-father-taught-me.html"));
+    let raw = with_event_page(raw, &page).expect("JSON-LD event");
+    let e = source().normalise(&raw).expect("normalise").expect("kept");
+    assert_eq!(e.title, "Songs My Father Taught Me");
+    assert_eq!(e.venue_name.as_deref(), Some("V&A South Kensington"));
+    assert_eq!(e.category, Category::Talk);
+    assert!(!e.all_day);
+    assert_eq!(e.starts_at.to_rfc3339(), "2027-01-09T13:30:00+00:00");
+    assert_eq!(e.ends_at.unwrap().to_rfc3339(), "2027-01-09T17:00:00+00:00");
+    assert_eq!(e.price.min, Some(Decimal::from(20)));
+    insta::assert_json_snapshot!(
+        "vam_qa_2026_12_13",
+        serde_json::json!({
+            "id": raw.source_event_id,
+            "title": e.title,
+            "type": raw.payload["type"],
+            "venue": e.venue_name,
+            "date_text": raw.payload["date_text"],
+            "starts_at": e.starts_at,
+            "ends_at": e.ends_at,
+            "all_day": e.all_day,
+            "category": e.category,
+            "price": e.price,
+        })
+    );
+}
+
+/// The site's rules, without its `Crawl-delay: 2` (FetchContext honours it,
+/// which would add 2 s per carousel page).
+fn robots_without_crawl_delay() -> String {
+    fixture(&format!("{DIR}/robots.txt"))
         .lines()
         .filter(|l| !l.starts_with("Crawl-delay"))
         .map(|l| format!("{l}\n"))
-        .collect();
+        .collect()
+}
+
+async fn mount_page(server: &MockServer, page_path: &str, body: String) {
     Mock::given(method("GET"))
-        .and(path("/robots.txt"))
-        .respond_with(ResponseTemplate::new(200).set_body_string(robots))
+        .and(path(page_path))
+        .respond_with(ResponseTemplate::new(200).set_body_string(body))
         .expect(1)
-        .mount(&server)
+        .mount(server)
         .await;
+}
+
+#[tokio::test]
+async fn fetches_featured_event_pages_via_fetch_context() {
+    let server = MockServer::start().await;
+    mount_page(&server, "/robots.txt", robots_without_crawl_delay()).await;
+    let listing = fixture(&format!("{DIR}/qa-2026-12-13.html"));
+    mount_page(&server, "/whatson", listing.clone()).await;
+    let grid = parse_listing(&listing);
+    let carousels: Vec<String> = parse_carousels(&listing)
+        .into_iter()
+        .map(|r| r.source_event_id)
+        .filter(|id| grid.iter().all(|g| &g.source_event_id != id))
+        .collect();
+    for id in &carousels {
+        let file = match id.strip_prefix("exhibitions/") {
+            Some(slug) => format!("{DIR}/exhibitions/{slug}.html"),
+            None => {
+                assert_eq!(id, SONGS_ID);
+                format!("{DIR}/events/songs-my-father-taught-me.html")
+            }
+        };
+        mount_page(&server, &format!("/{id}"), fixture(&file)).await;
+    }
+    let ctx = FetchContext::new_allowing_loopback(RateLimitConfig::disabled()).unwrap();
+    let s = Vam::new(server.uri().parse().unwrap());
+    let raws = s.fetch(&ctx).await.expect("fetch");
+    assert!(ctx.take_errors().is_empty());
+    assert_eq!(raws.len(), grid.len() + carousels.len());
+    let songs = raws
+        .iter()
+        .find(|r| r.source_event_id == SONGS_ID)
+        .expect("fetched");
+    assert_eq!(songs.payload["start"], "2027-01-09 13:30:00 +0000");
+    assert_eq!(songs.payload["price"], "20.0");
+}
+
+#[tokio::test]
+async fn fetches_the_listing_via_fetch_context() {
+    let server = MockServer::start().await;
+    mount_page(&server, "/robots.txt", robots_without_crawl_delay()).await;
     Mock::given(method("GET"))
         .and(path("/whatson"))
         .respond_with(
