@@ -271,6 +271,12 @@ async fn may_be_empty_source_is_healthy_with_zero_events() {
         .unwrap()
         .unwrap();
     assert!(new_media.may_be_empty);
+    // #482: one or two events at a time, sometimes none.
+    let slbi = repo::source_by_key(&pool, "tec-slbi")
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(slbi.may_be_empty);
 
     // #268: the calendar's only meetup has passed and the next is not posted.
     add_run(&pool, &src, 30, 1, 0, true).await;
