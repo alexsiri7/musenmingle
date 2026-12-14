@@ -581,6 +581,51 @@ async fn server_errors_do_not_fall_back() {
     assert!(err.to_string().contains("HTTP 500"), "{err}");
 }
 
+/// #482: TEC's "There are no upcoming events." page is an empty programme.
+#[tokio::test]
+async fn an_empty_list_view_is_not_an_error() {
+    let server = MockServer::start().await;
+    mount_open_robots(&server).await;
+    mount_status(&server, API_PATH, 200, 0).await;
+    let html = fixture("scrapers/tec-slbi/list-empty-2026-12-14.html");
+    mount_list(&server, "/events/", html, 1).await;
+    let (_, config) = seed_row("tec-slbi");
+    let raws = tec(&server, config).fetch(&ctx()).await.expect("fetch");
+    assert!(raws.is_empty());
+}
+
+#[tokio::test]
+async fn an_empty_list_view_after_the_api_is_off_is_not_an_error() {
+    let server = MockServer::start().await;
+    mount_open_robots(&server).await;
+    mount_status(&server, API_PATH, 404, 1).await;
+    let html = fixture("scrapers/tec-slbi/list-empty-2026-12-14.html");
+    mount_list(&server, "/events/", html, 1).await;
+    let raws = tec(&server, json!({"list_path": "/events/"}))
+        .fetch(&ctx())
+        .await
+        .expect("fetch");
+    assert!(raws.is_empty());
+}
+
+#[tokio::test]
+async fn event_rows_without_json_ld_are_an_error() {
+    let server = MockServer::start().await;
+    mount_open_robots(&server).await;
+    let html = r#"<html><body>
+        <div class="tribe-events-c-messages__message tribe-events-c-messages__message--notice">x</div>
+        <article class="tribe-events-calendar-list__event">Talk</article>
+        </body></html>"#
+        .to_string();
+    mount_list(&server, "/events/", html, 1).await;
+    let err = tec(&server, json!({"api_path": null, "list_path": "/events/"}))
+        .fetch(&ctx())
+        .await
+        .unwrap_err();
+    assert!(err.to_string().contains("no Event JSON-LD"), "{err}");
+}
+
+/// Markup without TEC's empty-state notice is breakage, not an empty programme.
 #[tokio::test]
 async fn a_list_view_without_events_is_an_error() {
     let server = MockServer::start().await;

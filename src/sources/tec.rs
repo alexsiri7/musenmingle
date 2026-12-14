@@ -18,7 +18,9 @@
 //!   robots.txt, and the row has a `list_path`, the TEC list view's
 //!   schema.org `Event` JSON-LD is read instead. Other failures (5xx,
 //!   timeouts) are errors: an outage must reach the health checker. A list
-//!   view without `Event` JSON-LD is an error too. An event whose JSON-LD
+//!   view without `Event` JSON-LD is an error too, unless it shows TEC's own
+//!   notice ("There are no upcoming events.") and no event rows: that is an
+//!   empty programme, `Ok(vec![])` (#482). An event whose JSON-LD
 //!   description is cut short ("…") has its page fetched (from `base_url`)
 //!   for the full description, read only for printed sessions; a page that
 //!   fails is reported and the event kept as listed. No images are fetched.
@@ -210,8 +212,12 @@ impl Tec {
         path: &str,
     ) -> Result<Vec<RawEvent>, SourceError> {
         let url = self.url(path)?;
-        let items = parse_list_view(&ctx.get_text(&url).await?, &url);
+        let html = ctx.get_text(&url).await?;
+        let items = parse_list_view(&html, &url);
         if items.is_empty() {
+            if list_view_is_empty(&html) {
+                return Ok(Vec::new());
+            }
             return Err(SourceError::Parse(
                 "no Event JSON-LD found on the list view".into(),
             ));
@@ -256,6 +262,16 @@ fn page_description(html: &str) -> Option<String> {
         .select(&description)
         .next()
         .map(|el| el.inner_html())
+}
+
+/// Whether a list view is TEC's empty state: its notice ("There are no
+/// upcoming events.") and no event rows, as opposed to markup that changed.
+fn list_view_is_empty(html: &str) -> bool {
+    let notice =
+        Selector::parse(".tribe-events-c-messages__message--notice").expect("valid selector");
+    let event = Selector::parse(".tribe-events-calendar-list__event").expect("valid selector");
+    let doc = Html::parse_document(html);
+    doc.select(&notice).next().is_some() && doc.select(&event).next().is_none()
 }
 
 fn list_excerpt_is_cut(raw: &RawEvent) -> bool {
