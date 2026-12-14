@@ -11,7 +11,9 @@
 //!   clock (`"2026-11-29 19:00"` for "Sun 29 Nov 2026 7.00pm"); two or more
 //!   are sessions (#207). `duration` (minutes, or `false`) gives each
 //!   session's end.
-//! * Venues: the hall and the crypt are both at the church; an item whose
+//! * Venues: the hall and the crypt are both at the church, and the item's
+//!   venue name ("Smith Square Hall", "Smith Square Crypt") is the event's
+//!   venue: "Sinfonia Smith Square" is the organisation. An item whose
 //!   venues include `elsewhere` (Westminster Abbey, Wimbledon, the Anghiari
 //!   festival in Tuscany) gives no address, so it is skipped.
 //! * Category: everything is music except an item whose types are only
@@ -39,7 +41,8 @@ use crate::normalise::{
 pub const KEY: &str = "sinfonia-smith-square";
 pub const FEED_PATH: &str = "/wp-content/uploads/whats-on.json";
 const EVENT_PREFIX: &str = "/event/";
-const VENUE_NAME: &str = "Sinfonia Smith Square";
+/// The venue of an item that names none.
+const DEFAULT_VENUE: &str = "Smith Square Hall";
 const VENUE_ADDRESS: &str = "Smith Square, Westminster, London SW1P 3HA";
 const ELSEWHERE: &str = "elsewhere";
 /// "Visiting": a hire by a visiting promoter, not a genre.
@@ -116,6 +119,19 @@ fn slugs<'a>(payload: &'a Value, key: &str) -> Vec<&'a str> {
         .collect()
 }
 
+/// The name of the item's first venue, else [`DEFAULT_VENUE`].
+fn venue_name(payload: &Value) -> String {
+    payload
+        .get("venues")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|v| v.get("name")?.as_str())
+        .map(clean_text)
+        .find(|name| !name.is_empty())
+        .unwrap_or_else(|| DEFAULT_VENUE.to_string())
+}
+
 /// The category of an item with these type slugs; `None` to skip it.
 pub fn category(types: &[&str]) -> Option<Category> {
     let has = |list: &[&str]| types.iter().any(|t| list.contains(t));
@@ -189,7 +205,7 @@ pub fn normalise_payload(payload: &Value) -> Result<Option<NewEvent>, SourceErro
     let mut event = NewEvent {
         title,
         description,
-        venue_name: Some(VENUE_NAME.to_string()),
+        venue_name: Some(venue_name(payload)),
         address: Some(VENUE_ADDRESS.to_string()),
         lat: None,
         lng: None,
@@ -217,7 +233,7 @@ pub fn normalise_payload(payload: &Value) -> Result<Option<NewEvent>, SourceErro
             })
             .collect(),
     );
-    event.dedupe_key = dedupe_key(&event.title, event.starts_at, Some(VENUE_NAME));
+    event.dedupe_key = dedupe_key(&event.title, event.starts_at, event.venue_name.as_deref());
     Ok(Some(event))
 }
 
@@ -364,6 +380,18 @@ mod tests {
             json!("60"),
         );
         assert!(normalise_payload(&dance).unwrap().is_none());
+    }
+
+    #[test]
+    fn the_venue_is_the_items_room_not_the_organisation() {
+        let venue = |venues: Value| {
+            let mut p = item(&["choral"], "hall", &["2026-11-29 19:00"], json!("90"));
+            p["venues"] = venues;
+            normalise_payload(&p).unwrap().unwrap().venue_name
+        };
+        let crypt = json!([{"name": "Smith Square Crypt", "slug": "smith-square-crypt"}]);
+        assert_eq!(venue(crypt).as_deref(), Some("Smith Square Crypt"));
+        assert_eq!(venue(json!([])).as_deref(), Some("Smith Square Hall"));
     }
 
     #[test]
