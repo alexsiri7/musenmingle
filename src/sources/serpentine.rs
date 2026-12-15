@@ -38,8 +38,8 @@ use super::{Source, SourceError};
 use crate::fetch::FetchContext;
 use crate::model::{Category, NewEvent, RawEvent};
 use crate::normalise::{
-    clean_description, clean_text, dedupe_key, is_london_midnight, london_date, london_to_utc,
-    map_category, parse_london_wall_clock, parse_price, price_from_amounts,
+    clean_description, clean_text, dedupe_key, is_london_midnight, last_day_of_month, london_date,
+    london_to_utc, map_category, parse_london_wall_clock, parse_price, price_from_amounts,
 };
 
 pub const KEY: &str = "serpentine-galleries";
@@ -145,12 +145,9 @@ fn dates_line(doc: &Html) -> Option<String> {
 fn range_end(text: &str) -> Option<NaiveDate> {
     let (_, end) = text.rsplit_once(['-', '–', '—'])?;
     let end = end.trim();
-    NaiveDate::parse_from_str(end, "%d %B %Y").ok().or_else(|| {
-        NaiveDate::parse_from_str(&format!("1 {end}"), "%d %B %Y")
-            .ok()?
-            .checked_add_months(chrono::Months::new(1))?
-            .pred_opt()
-    })
+    NaiveDate::parse_from_str(end, "%d %B %Y")
+        .ok()
+        .or_else(|| last_day_of_month(end))
 }
 
 /// Static details for Serpentine venues: (canonical name, address, lat, lng).
@@ -201,12 +198,18 @@ pub fn normalise_payload(payload: &Value) -> Result<Option<NewEvent>, SourceErro
         .and_then(Value::as_str)
         .and_then(parse_london_wall_clock)
         .ok_or_else(|| SourceError::Parse(format!("no startDate for {title:?}")))?;
+    // The page gives only the last day: a timed run ends when that day does.
     let page_end = || {
-        payload
+        let last = payload
             .get("dates_text")
             .and_then(Value::as_str)
-            .and_then(range_end)
-            .map(|d| london_to_utc(d.and_time(NaiveTime::MIN)))
+            .and_then(range_end)?;
+        let end = if is_london_midnight(starts_at) {
+            last
+        } else {
+            last.succ_opt()?
+        };
+        Some(london_to_utc(end.and_time(NaiveTime::MIN)))
     };
     let ends_at = ev
         .get("endDate")

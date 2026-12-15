@@ -151,6 +151,27 @@ fn qa_2026_12_15_page_values() {
 }
 
 #[test]
+fn a_timed_run_with_a_bad_end_lasts_through_the_pages_last_day() {
+    let event = normalise_payload(&serde_json::json!({
+        "jsonld": {
+            "name": "X",
+            "startDate": "2026-09-23T10:00:00+00:00",
+            "endDate": "2026-01-31T18:00:00+00:00",
+            "location": {"name": "Serpentine South Gallery"},
+        },
+        "price_text": null,
+        "dates_text": "23 September 2026 - 31 January 2027",
+    }))
+    .unwrap()
+    .unwrap();
+    assert!(!event.all_day);
+    assert_eq!(
+        event.ends_at.map(|e| e.to_rfc3339()).as_deref(),
+        Some("2027-02-01T00:00:00+00:00")
+    );
+}
+
+#[test]
 fn date_only_start_is_all_day_even_with_a_closing_time_end() {
     let event = |start: &str, end: &str| {
         normalise_payload(&serde_json::json!({

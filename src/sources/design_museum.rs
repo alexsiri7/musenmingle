@@ -40,7 +40,9 @@ use url::Url;
 use super::{Source, SourceError};
 use crate::fetch::FetchContext;
 use crate::model::{Category, NewEvent, RawEvent};
-use crate::normalise::{clean_description, clean_text, dedupe_key, london_to_utc, parse_price};
+use crate::normalise::{
+    clean_description, clean_text, dedupe_key, last_day_of_month, london_to_utc, parse_price,
+};
 
 pub const KEY: &str = "design-museum";
 /// Upper bound on detail pages fetched per run (≈ 40 s at 1 req / 2 s).
@@ -210,12 +212,6 @@ fn parse_day(s: &str) -> Option<NaiveDate> {
         _ => s,
     };
     NaiveDate::parse_from_str(s, "%d %B %Y").ok()
-}
-
-/// "January 2027" → 31 January 2027.
-fn last_day_of_month(s: &str) -> Option<NaiveDate> {
-    let first = NaiveDate::parse_from_str(&format!("1 {s}"), "%d %B %Y").ok()?;
-    first.checked_add_months(chrono::Months::new(1))?.pred_opt()
 }
 
 /// Normalise a Design Museum [`RawEvent`] payload.

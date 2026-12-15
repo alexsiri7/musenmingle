@@ -666,6 +666,13 @@ const MONTH_NAMES: [&str; 12] = [
     "december",
 ];
 
+/// "January 2027" → 31 January 2027: a month-only end date means the month's
+/// last day.
+pub fn last_day_of_month(s: &str) -> Option<NaiveDate> {
+    let first = NaiveDate::parse_from_str(&format!("1 {s}"), "%d %B %Y").ok()?;
+    first.checked_add_months(chrono::Months::new(1))?.pred_opt()
+}
+
 /// Month number of "October", "oct" or "sept" (any case).
 pub fn month_number(word: &str) -> Option<u32> {
     let w = word.to_lowercase();
