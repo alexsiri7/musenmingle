@@ -1,0 +1,12 @@
+---
+source: tests/source_serpentine.rs
+expression: "serde_json::json!({\n    \"title\": e.title, \"venue_name\": e.venue_name, \"starts_at\": e.starts_at,\n    \"ends_at\": e.ends_at, \"all_day\": e.all_day, \"category\": e.category,\n})"
+---
+{
+  "all_day": true,
+  "category": "exhibition",
+  "ends_at": "2028-01-31T00:00:00Z",
+  "starts_at": "2027-09-23T23:00:00Z",
+  "title": "Serpentine x The Flag Foundation Prize: Gozo Yoshimasu",
+  "venue_name": "Serpentine North Gallery"
+}

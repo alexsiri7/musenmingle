@@ -12,6 +12,11 @@
 //!   without a time appear as `T00:00:00+00:00`, so a midnight start is
 //!   `all_day` even when the end has a time (the Pavilion's last day is
 //!   `T18:00`, its closing hour); the run then ends at its last day's midnight.
+//! * Quirk: a JSON-LD `endDate` can carry the wrong year (Gozo Yoshimasu,
+//!   #491: `2027-01-31` for a run from 24 September 2027 to "January 2028").
+//!   An end that is not after the start is replaced by the end of the page's
+//!   own date line ("24 September 2027 - January 2028"); a month-only end is
+//!   the last day of that month.
 //! * Quirk: JSON-LD `offers.price` is unreliable (e.g. `"107."` for a £10/£7
 //!   ticket). The human-readable "Price: ..." line in the page banner is
 //!   preferred (CSS fallback), JSON-LD price only when it is absent.
@@ -23,7 +28,7 @@
 //!   from the static table in [`venue_details`].
 
 use async_trait::async_trait;
-use chrono::NaiveTime;
+use chrono::{NaiveDate, NaiveTime};
 use scraper::{Html, Selector};
 use serde_json::{Value, json};
 use url::Url;
@@ -107,6 +112,7 @@ pub fn parse_detail(html: &str, path: &str) -> Option<RawEvent> {
         .select(&price_sel)
         .map(|e| clean_text(&e.text().collect::<String>()))
         .find(|t| t.to_lowercase().starts_with("price"));
+    let dates_text = dates_line(&doc);
     let slug = path.trim_matches('/').rsplit('/').next().unwrap_or(path);
     let source_url = event
         .get("url")
@@ -116,7 +122,34 @@ pub fn parse_detail(html: &str, path: &str) -> Option<RawEvent> {
     Some(RawEvent {
         source_event_id: slug.to_string(),
         source_url: Some(source_url),
-        payload: json!({ "jsonld": event, "price_text": price_text }),
+        payload: json!({ "jsonld": event, "price_text": price_text, "dates_text": dates_text }),
+    })
+}
+
+/// The date line of the page's own meta block (venue, dates, price), e.g.
+/// "24 September 2027 - January 2028". Later meta blocks belong to related
+/// items, so only the first is read.
+fn dates_line(doc: &Html) -> Option<String> {
+    let block = Selector::parse(".block--meta").expect("valid selector");
+    let row = Selector::parse(".meta__item > .meta__row > .meta__row").expect("valid selector");
+    doc.select(&block)
+        .next()?
+        .select(&row)
+        .find(|r| r.children().all(|c| c.value().is_text()))
+        .map(|r| clean_text(&r.text().collect::<String>()))
+        .filter(|t| !t.is_empty())
+}
+
+/// The last day of a date line's range: "… - 31 January 2027" or, for a
+/// month-only end, "… - January 2028" (the last day of that month).
+fn range_end(text: &str) -> Option<NaiveDate> {
+    let (_, end) = text.rsplit_once(['-', '–', '—'])?;
+    let end = end.trim();
+    NaiveDate::parse_from_str(end, "%d %B %Y").ok().or_else(|| {
+        NaiveDate::parse_from_str(&format!("1 {end}"), "%d %B %Y")
+            .ok()?
+            .checked_add_months(chrono::Months::new(1))?
+            .pred_opt()
     })
 }
 
@@ -168,10 +201,19 @@ pub fn normalise_payload(payload: &Value) -> Result<Option<NewEvent>, SourceErro
         .and_then(Value::as_str)
         .and_then(parse_london_wall_clock)
         .ok_or_else(|| SourceError::Parse(format!("no startDate for {title:?}")))?;
+    let page_end = || {
+        payload
+            .get("dates_text")
+            .and_then(Value::as_str)
+            .and_then(range_end)
+            .map(|d| london_to_utc(d.and_time(NaiveTime::MIN)))
+    };
     let ends_at = ev
         .get("endDate")
         .and_then(Value::as_str)
         .and_then(parse_london_wall_clock)
+        .filter(|e| *e > starts_at)
+        .or_else(page_end)
         .filter(|e| *e > starts_at);
 
     let online = ev
