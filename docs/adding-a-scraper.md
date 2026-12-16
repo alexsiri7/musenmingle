@@ -271,7 +271,10 @@ answered with the reason (`refused`) instead of filing another issue.
 ## Suggested sites: the `unsafe-change` check
 
 A site suggested through the public form or `POST /v1/suggestions` becomes a
-`new-scraper` issue filed by the API. The factory screens it; if screening
+`new-scraper` issue filed by the API. The issue carries only the domain, the
+site root and the `events.site_suggestions` row id, never the visitor's note
+or page address, so the agent works out the events page itself. The factory
+screens it; if screening
 passes, the issue gets `archon:auto-approved` and an agent may build the
 scraper without the owner looking first. A PR that closes such an issue
 (without the owner's `archon:approved`) must pass the `unsafe-change` check
