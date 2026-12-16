@@ -23,6 +23,10 @@ async fn main() -> anyhow::Result<()> {
             None
         }
     };
+    tracing::info!(
+        trusted_proxies = config.suggestions.trusted_proxies,
+        "rate-limiting clients by X-Forwarded-For entry this many proxies from the right (0: the TCP peer)"
+    );
     let suggestions = Suggestions::new(config.suggestions.clone(), filer)?;
     let migrations = db::connect(&config.database_url)
         .await
