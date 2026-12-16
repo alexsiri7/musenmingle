@@ -11,7 +11,8 @@
 //!
 //! A second request for the same registrable domain and type within
 //! [`DEDUPE_WINDOW`] is added as a comment on the first one's issue. Issues
-//! and comments count toward the site-wide daily cap ([`crate::issue_cap`]).
+//! and comments count toward the site-wide daily cap ([`crate::issue_cap`]),
+//! all of which contact requests may use (site suggestions only half).
 //! When the cap is reached or GitHub is not configured or fails, the row
 //! stays `pending_issue` and the next ingest run files it
 //! ([`file_pending`]); the visitor sees the same "Thanks" either way.

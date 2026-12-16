@@ -425,3 +425,92 @@ async fn daily_issue_cap_leaves_contact_requests_pending() {
     pool.close().await;
     db.drop_db().await;
 }
+
+/// #504: at a cap of 1 suggestions get no slot, even the day's first.
+#[tokio::test]
+async fn cap_of_one_keeps_the_only_slot_for_contact_requests() {
+    let Some(db) = TestDb::create("contact_cap_of_one").await else {
+        return;
+    };
+    let pool = db.migrated_pool().await;
+    let server = MockServer::start().await;
+    mock_create(&server, 5).await;
+    let app = app_with(&pool, filer(&server), 1);
+
+    let resp = app
+        .clone()
+        .oneshot(
+            Request::post("/v1/suggestions")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    json!({ "url": "https://spam-one.org" }).to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::CREATED);
+    let bytes = axum::body::to_bytes(resp.into_body(), 1 << 20)
+        .await
+        .unwrap();
+    let answer: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(answer["github_issue"], Value::Null, "{answer}");
+
+    let (status, _) = post(&app, body("other", "venue.org", "hi", "", "")).await;
+    assert_eq!(status, StatusCode::OK);
+    let r = rows(&pool).await;
+    assert_eq!((r[0].4.as_str(), r[0].3), ("filed", Some(5)), "{r:?}");
+    assert_eq!(requests_to(&server, "/issues").await.len(), 1);
+    pool.close().await;
+    db.drop_db().await;
+}
+
+/// #504: suggestions with made-up domains can take only half the day's cap,
+/// so a contact request still gets its issue.
+#[tokio::test]
+async fn spam_suggestions_leave_contact_requests_a_share_of_the_cap() {
+    let Some(db) = TestDb::create("contact_cap_share").await else {
+        return;
+    };
+    let pool = db.migrated_pool().await;
+    let server = MockServer::start().await;
+    mock_create(&server, 5).await;
+    let app = app_with(&pool, filer(&server), 2);
+
+    let mut answers = Vec::new();
+    for site in ["https://spam-one.org", "https://spam-two.org"] {
+        let resp = app
+            .clone()
+            .oneshot(
+                Request::post("/v1/suggestions")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(json!({ "url": site }).to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::CREATED);
+        let bytes = axum::body::to_bytes(resp.into_body(), 1 << 20)
+            .await
+            .unwrap();
+        answers.push(serde_json::from_slice::<Value>(&bytes).unwrap());
+    }
+    assert_eq!(answers[0]["github_issue"], 5, "{answers:?}");
+    assert_eq!(answers[1]["status"], "accepted", "{answers:?}");
+    assert_eq!(answers[1]["github_issue"], Value::Null, "{answers:?}");
+    let held: String = sqlx::query_scalar(
+        "SELECT status FROM events.site_suggestions WHERE domain = 'spam-two.org'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(held, "pending");
+
+    let (status, _) = post(&app, body("other", "venue.org", "hi", "", "")).await;
+    assert_eq!(status, StatusCode::OK);
+    let r = rows(&pool).await;
+    assert_eq!((r[0].4.as_str(), r[0].3), ("filed", Some(5)), "{r:?}");
+    assert_eq!(requests_to(&server, "/issues").await.len(), 2);
+    pool.close().await;
+    db.drop_db().await;
+}

@@ -3242,10 +3242,12 @@ pub async fn pending_suggestions(
 }
 
 /// Take one of `per_day` form-issue slots for the London date `day`; false
-/// when they are all taken. Atomic, so concurrent requests can't overshoot.
+/// when they are all taken (always, for `per_day` 0). Atomic, so concurrent
+/// requests can't overshoot. The conflict `WHERE` only gates the update, so
+/// the insert checks `per_day` itself.
 pub async fn reserve_form_issue(pool: &PgPool, day: NaiveDate, per_day: i32) -> sqlx::Result<bool> {
     let filed: Option<i32> = sqlx::query_scalar(
-        "INSERT INTO events.form_issue_quota (day, filed) VALUES ($1, 1)
+        "INSERT INTO events.form_issue_quota (day, filed) SELECT $1, 1 WHERE $2 > 0
          ON CONFLICT (day) DO UPDATE SET filed = events.form_issue_quota.filed + 1
              WHERE events.form_issue_quota.filed < $2
          RETURNING filed",

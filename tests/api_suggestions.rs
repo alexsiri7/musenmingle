@@ -18,6 +18,7 @@ use chrono::Utc;
 use common::TestDb;
 use musenmingle::api::ApiSettings;
 use musenmingle::config::{RateLimitConfig, SuggestionConfig};
+use musenmingle::contact;
 use musenmingle::fetch::FetchContext;
 use musenmingle::github::{GitHubIssueFiler, IssueFiler};
 use musenmingle::health::{HealthChecker, HealthConfig};
@@ -608,7 +609,7 @@ async fn daily_issue_cap_holds_submissions_and_alerts_the_owner_once_a_day() {
     )
     .await;
     let config = SuggestionConfig {
-        issues_per_day: 1,
+        issues_per_day: 2,
         ..Default::default()
     };
     let app = app(&pool, config, Some(filer(&api_github)));
@@ -638,7 +639,7 @@ async fn daily_issue_cap_holds_submissions_and_alerts_the_owner_once_a_day() {
     let notes = Recorder::default();
     let runner = Runner {
         form_issues: FormIssueCap {
-            per_day: 1,
+            per_day: 2,
             notifier: Box::new(notes.clone()),
         },
         ..runner(&pool, filer(&github))
@@ -663,6 +664,74 @@ async fn daily_issue_cap_holds_submissions_and_alerts_the_owner_once_a_day() {
     assert_eq!(
         rows(&pool).await[1],
         ("second.org".into(), "accepted".into(), Some(2))
+    );
+    github.verify().await;
+    pool.close().await;
+    db.drop_db().await;
+}
+
+/// #504: with one slot left that either form could take, the ingest run
+/// gives it to the waiting contact request, not the waiting suggestion.
+#[tokio::test]
+async fn ingest_run_files_pending_contact_requests_before_suggestions() {
+    let Some(db) = TestDb::create("ingest_run_files_pending_contact_requests_first").await else {
+        return;
+    };
+    let pool = db.migrated_pool().await;
+    let app = app(&pool, SuggestionConfig::default(), None);
+    let (status, _, _) = post(&app, json!({ "url": "https://made-up.org" }), None).await;
+    assert_eq!(status, StatusCode::CREATED);
+    let form = url::form_urlencoded::Serializer::new(String::new())
+        .append_pair("request_type", "remove_listings")
+        .append_pair("url", "https://venue.org")
+        .append_pair("details", "please remove us")
+        .append_pair("reply_email", "")
+        .append_pair("website", "")
+        .append_pair(
+            "token",
+            &contact::form_token("test-salt", Utc::now() - chrono::Duration::seconds(10)),
+        )
+        .finish();
+    let resp = app
+        .clone()
+        .oneshot(
+            Request::post("/contact")
+                .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+                .body(Body::from(form))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+
+    let github = MockServer::start().await;
+    mock_list(&github, json!([])).await;
+    mock_create(
+        &github,
+        ResponseTemplate::new(201).set_body_json(json!({ "number": 4, "title": "x" })),
+        1,
+    )
+    .await;
+    // Under a cap of 2 a suggestion may only take the day's first slot.
+    let runner = Runner {
+        form_issues: FormIssueCap {
+            per_day: 2,
+            ..Default::default()
+        },
+        ..runner(&pool, filer(&github))
+    };
+    let later = Utc::now() + RETRY_GRACE + chrono::Duration::minutes(1);
+    runner.run_once(later).await.unwrap();
+
+    let contact: (String, Option<i64>) =
+        sqlx::query_as("SELECT status, github_issue_number FROM events.contact_requests")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(contact, ("filed".into(), Some(4)));
+    assert_eq!(
+        rows(&pool).await,
+        vec![("made-up.org".into(), "pending".into(), None)]
     );
     github.verify().await;
     pool.close().await;
