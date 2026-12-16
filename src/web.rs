@@ -818,7 +818,13 @@ impl Filters {
                 "venue_type" => f.venue_type = v,
                 "music" => f.music = v,
                 "membership" if crate::memberships::get(&v).is_some() => f.membership = v,
-                "source" if !v.is_empty() && !f.sources.contains(&v) => f.sources.push(v),
+                "source"
+                    if listing::is_source_key(&v)
+                        && f.sources.len() < listing::MAX_SOURCES
+                        && !f.sources.contains(&v) =>
+                {
+                    f.sources.push(v)
+                }
                 "cursor" => f.cursor = v,
                 _ => {}
             }
@@ -3756,6 +3762,23 @@ mod tests {
         }
         assert!(Filters::parse("near=mars").api_query().is_err());
         assert!(Filters::parse("category=concert").api_query().is_err());
+    }
+
+    #[test]
+    fn sources_are_validated_and_capped() {
+        // Invalid keys are dropped rather than failing the page (security
+        // audit SEC-002).
+        let f = Filters::parse("source=Bad Key&source=<script>&source=ok-source");
+        assert_eq!(f.sources, ["ok-source"]);
+
+        let raw = (0..1000)
+            .map(|i| format!("source=s{i}"))
+            .collect::<Vec<_>>()
+            .join("&");
+        let f = Filters::parse(&raw);
+        assert_eq!(f.sources.len(), listing::MAX_SOURCES);
+        let today = Utc::now().with_timezone(&London).date_naive();
+        assert!(relaxations(&f, today, &[]).len() <= listing::MAX_SOURCES + 1);
     }
 
     #[test]

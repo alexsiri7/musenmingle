@@ -10,6 +10,7 @@ use chrono::{DateTime, Utc};
 use common::TestDb;
 use musenmingle::api::ApiSettings;
 use musenmingle::config::{SuggestionConfig, parse_cors_origins};
+use musenmingle::listing;
 use musenmingle::suggestions::Suggestions;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -741,16 +742,20 @@ async fn invalid_list_parameters_are_400() {
     };
     let pool = db.migrated_pool().await;
     let app = app(&pool);
+    let too_many_sources: Vec<String> = (0..=listing::MAX_SOURCES)
+        .map(|i| format!("source=s{i}"))
+        .collect();
     for q in [
-        "from=01-10-2026",
-        "category=concert",
-        "near=51.5",
-        "radius_km=2",
-        "limit=101",
-        "cursor=nonsense",
-        "colour=red",
-        "when=night",
-        "price_max=-1",
+        "from=01-10-2026".to_string(),
+        "category=concert".to_string(),
+        "near=51.5".to_string(),
+        "radius_km=2".to_string(),
+        "limit=101".to_string(),
+        "cursor=nonsense".to_string(),
+        "colour=red".to_string(),
+        "when=night".to_string(),
+        "price_max=-1".to_string(),
+        too_many_sources.join("&"),
     ] {
         let (status, body) = get(&app, &format!("/v1/events?{q}")).await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "{q}: {body}");

@@ -1,8 +1,8 @@
 name: Android
 
 # Builds the Android app (mobile/, docs/mobile.md) as a release AAB. Pull
-# requests build it unsigned unless the Doppler token is available; main and
-# manual runs must sign it with the upload key from Doppler.
+# requests always build unsigned and never see secrets; main and manual runs
+# must sign it with the upload key from Doppler.
 on:
   pull_request:
     paths: ["mobile/**", ".github/workflows/android.yml"]
@@ -23,7 +23,9 @@ jobs:
     name: release AAB
     runs-on: ubuntu-latest
     env:
-      DOPPLER_TOKEN: ${{ secrets.DOPPLER_TOKEN }}
+      # Never on pull requests: their npm/Gradle code is unreviewed and
+      # would run with the signing secrets (security audit SEC-001).
+      DOPPLER_TOKEN: ${{ github.event_name != 'pull_request' && secrets.DOPPLER_TOKEN || '' }}
     defaults:
       run:
         working-directory: mobile
