@@ -1375,6 +1375,7 @@ async fn about_page_states_our_approach_with_all_anchors() {
         "Image: &lt;your venue&gt;",
         "See it on &lt;your venue&gt;",
         "within 7 days",
+        "the contact address published on its website",
         "no tracking or analytics cookies",
         "salted hash of your IP address",
         "href=\"/sources#refused\"",

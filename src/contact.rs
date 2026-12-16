@@ -237,7 +237,8 @@ pub fn issue_body(id: i64, t: RequestType, domain: &str, has_email: bool) -> Str
          - **Website and details:** in the row: \
          `SELECT url, details, reply_email FROM events.contact_requests WHERE id = {id};` \
          (never posted here)\n\n\
-         Procedure: `docs/venue-requests.md` (removals within 7 days).",
+         Procedure: `docs/venue-requests.md` (removals only once the venue confirms, \
+         then within 7 days).",
         t.label(),
         if has_email {
             "given (never posted here)"
