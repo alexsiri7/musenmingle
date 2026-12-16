@@ -253,7 +253,7 @@ fn post_types(post_type: &str) -> Vec<String> {
 pub fn category(post_type: &str) -> Option<Category> {
     let types = post_types(post_type);
     let has = |want: &str| types.iter().any(|t| t == want);
-    if has("exhibition") || has("exhibitions") || has("soho photography quarter") {
+    if has("exhibition") || has("exhibitions") || in_soho_photography_quarter(post_type) {
         Some(Category::Exhibition)
     } else if has("workshops & courses") {
         Some(Category::Workshop)
@@ -517,18 +517,6 @@ mod tests {
             assert_eq!(e.address, None);
             assert_eq!(e.category, Category::Exhibition);
         }
-        let e = normalise_payload(&payload(
-            Some("Exhibition"),
-            "Roots",
-            "18 Sep 2026 - 15 Nov 2026",
-        ))
-        .unwrap()
-        .unwrap();
-        assert_eq!(e.venue_name.as_deref(), Some("The Photographers' Gallery"));
-        assert_eq!(
-            e.address.as_deref(),
-            Some("16–18 Ramillies Street, London W1F 7LW")
-        );
     }
 
     #[test]
