@@ -85,16 +85,16 @@ The check SHALL fetch at most four extra detail pages, SHALL store only page add
 
 ### Requirement: AI check findings become one repair issue
 
-Wrong fields or missed events SHALL open one "Scraper check" repair issue per source listing stored value, what the page says and the quote; later checks SHALL comment on it and a clean check SHALL close it.
+Wrong fields or missed events SHALL open one "Scraper check" repair issue per source listing each stored value with a verbatim quote from the page (never the model's own wording); later checks SHALL comment on it and a clean check SHALL close it.
 
 #### Scenario: Findings over several checks
 - GIVEN an AI check that finds a wrong field
 - WHEN it completes
-- THEN one "Scraper check" issue is opened for the source, listing the stored value, what the page says and the quote
+- THEN one "Scraper check" issue is opened for the source, listing the stored value and the quote from the page
 - AND later checks comment on it, and a clean check closes it
 
 #### Scenario: Missed events
 - GIVEN a source whose listing page shows seven events it did not store
 - WHEN its AI check runs
-- THEN one "Scraper check" issue is opened naming the missed events
+- THEN one "Scraper check" issue is opened quoting the listing text of the missed events
 - AND the stored events are unchanged
