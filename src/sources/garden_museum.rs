@@ -55,6 +55,8 @@ pub const MAX_DETAIL_PAGES: usize = 60;
 const LISTING_PATH: &str = "/whats-on/";
 const SITE_HOSTS: [&str; 2] = ["www.gardenmuseum.org.uk", "gardenmuseum.org.uk"];
 const VENUE_NAME: &str = "Garden Museum";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUE_NAME];
 const VENUE_ADDRESS: &str = "5 Lambeth Palace Road, London SE1 7LB";
 /// Approximate location of the building.
 const VENUE_LAT: f64 = 51.4947;

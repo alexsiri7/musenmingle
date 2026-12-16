@@ -721,12 +721,18 @@ When a second source joins an event, fields are merged by source kind:
 | Field | Winner |
 | --- | --- |
 | title | first source (merges never change it) |
-| dates, description, image | venue site (`scraper`) |
+| dates, description, image | the venue's own site (a `scraper` whose own venue is the event's) |
 | price, URL | `api` (price only when it reports one) |
 | everything else | existing value; newcomer fills gaps; tags unioned |
 
-A kind only wins while it is the sole linked source of that kind; otherwise
-it just fills gaps. An `aggregator` (a third-party listing site; none at
+A `scraper`'s own venues are declared by us, never read from what it
+scrapes: its module's `OWN_VENUES`, a platform row's `config.venue`, and its
+`display_name` (`sources::own_venues`). It wins only for an event whose stored
+venue is one of them, and only while no other linked `scraper` also owns that
+venue, so a site cannot rewrite another venue's event (#500). Likewise a
+listing's opening hours replace the event's only when it leads the row, and
+a venue's hours come only from its own site. An `api` wins only while it is
+the sole linked `api`. Otherwise a source just fills gaps. An `aggregator` (a third-party listing site; none at
 present since ArtRabbit was retired, #96) never wins: it only fills gaps, and pages link to the venue's own
 site (then an API) before it.
 

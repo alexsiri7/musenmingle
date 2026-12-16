@@ -17,7 +17,12 @@ ON CONFLICT (key) DO NOTHING;
 `kind` is `scraper` for a venue's own site, `api` for a third-party API and
 `aggregator` for a third-party listing site covering many venues: an
 aggregator never takes precedence in a cross-source merge and pages link to
-the venue's own site before it.
+the venue's own site before it. A venue site takes precedence (dates,
+description, image, hours) only for events at its own venues: declare them as
+`pub const OWN_VENUES: &[&str]` in the module (the venue names your code
+assigns to its own premises, never payload text or other organisations'
+venues) and add its arm to `sources::own_venues`. Platform rows use their
+`config.venue`, and the source's `display_name` also counts.
 
 ## Rules (non-negotiable)
 

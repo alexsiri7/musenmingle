@@ -46,6 +46,8 @@ pub const KEY: &str = "vortex-jazz-club";
 pub const FEED_PATH: &str = "/events/?ical=1";
 const EVENT_PREFIX: &str = "/event/";
 const VENUE_NAME: &str = "Vortex Jazz Club";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUE_NAME];
 const VENUE_ADDRESS: &str = "11 Gillett Square, Dalston, London N16 8AZ";
 /// Phrases (as [`padded_words`]) in a title or description that make a gig
 /// `experimental`. Not "experimental" itself: the descriptions use it for

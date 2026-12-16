@@ -67,6 +67,9 @@ const SITE_HOST: &str = "courtauld.ac.uk";
 /// an image of their own.
 const LOGO_IMAGE: &str = "Social-Courtauld";
 
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[Venue::Gallery.name(), Venue::VernonSquare.name()];
+
 /// Where a listing item takes place.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Venue {
@@ -90,7 +93,7 @@ impl Venue {
         }
     }
 
-    fn name(self) -> &'static str {
+    const fn name(self) -> &'static str {
         match self {
             Venue::Gallery => "The Courtauld Gallery",
             Venue::VernonSquare => "The Courtauld, Vernon Square",

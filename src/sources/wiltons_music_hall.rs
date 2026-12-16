@@ -52,6 +52,8 @@ pub const MAX_PAGES: u32 = 5;
 /// At most this many event pages a run (12 on 2026-11-08).
 pub const MAX_DETAILS: usize = 40;
 const VENUE_NAME: &str = "Wilton's Music Hall";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUE_NAME];
 const VENUE_ADDRESS: &str = "Graces Alley, London E1 8JB";
 
 pub struct WiltonsMusicHall {

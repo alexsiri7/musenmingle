@@ -48,6 +48,8 @@ pub const MAX_DETAIL_PAGES: usize = 40;
 const LISTING_PATH: &str = "/whats-on/";
 const EVENT_PREFIX: &str = "/events/";
 const VENUE_NAME: &str = "The Horse Hospital";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUE_NAME];
 const VENUE_ADDRESS: &str = "Colonnade, Bloomsbury, London WC1N 1JD";
 /// The site category every upcoming event carries; not a tag.
 const LISTING_CATEGORY: &str = "Upcoming";

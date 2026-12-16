@@ -87,6 +87,8 @@ const LISTING_PATHS: &[&str] = &[
 const JAZZ_SERIES: &str = "jazz";
 const SITE: &str = "https://www.barbican.org.uk";
 const VENUE_NAME: &str = "Barbican Centre";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUE_NAME];
 const VENUE_ADDRESS: &str = "Silk Street, London EC2Y 8DS";
 /// Approximate location of the building.
 const VENUE_LAT: f64 = 51.5201;

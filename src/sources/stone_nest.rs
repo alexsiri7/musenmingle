@@ -52,6 +52,8 @@ const EVENT_PREFIX: &str = "/events/";
 /// At most this many event pages a run (8 upcoming events on 2026-11-08).
 pub const MAX_DETAILS: usize = 40;
 const VENUE_NAME: &str = "Stone Nest";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUE_NAME];
 const VENUE_ADDRESS: &str = "136 Shaftesbury Avenue, London W1D 5EZ";
 /// Words or phrases (as [`padded_words`]) in a title or subtitle of an
 /// event that is not a concert.

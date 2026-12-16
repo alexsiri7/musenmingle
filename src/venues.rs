@@ -52,6 +52,23 @@ impl Resolver {
     }
 }
 
+/// Whether `venue` is one of a source's own venues (`own`, its declared
+/// names: `sources::own_venues` and its `display_name`): the same venue
+/// through the aliases, or a compatible name
+/// (`matching::venue_names_compatible`). Coordinates are not used: they
+/// come from scraped pages. A name that leads to no venue (an area) is
+/// nobody's own.
+pub fn is_own_venue(resolver: &Resolver, own: &[String], venue: Option<&str>) -> bool {
+    let target = resolver.resolve(venue);
+    if target == Resolved::None {
+        return false;
+    }
+    own.iter().any(|name| {
+        resolver.resolve(Some(name)) == target
+            || crate::matching::venue_names_compatible(Some(name), venue)
+    })
+}
+
 /// URL slug of a venue name: folded to ASCII, lower case, `&` as "and",
 /// apostrophes dropped, other runs of non-alphanumerics as one `-`
 /// (`The Photographers' Gallery` → `the-photographers-gallery`). Never
@@ -174,6 +191,33 @@ mod tests {
         assert_eq!(r.resolve(Some("-")), Resolved::None);
         assert_eq!(r.resolve(Some("  ")), Resolved::None);
         assert_eq!(r.resolve(None), Resolved::None);
+    }
+
+    #[test]
+    fn own_venues() {
+        let r = Resolver::new([
+            ("Institute of Contemporary Arts", Some("ICA")),
+            ("Clerkenwell", None),
+        ]);
+        let own = |names: &[&str], venue: Option<&str>| {
+            let names: Vec<String> = names.iter().map(|n| n.to_string()).collect();
+            is_own_venue(&r, &names, venue)
+        };
+        assert!(own(&["Whitechapel Gallery"], Some("Whitechapel Gallery")));
+        assert!(own(&["ICA"], Some("Institute of Contemporary Arts")));
+        assert!(own(&["Serpentine South Gallery"], Some("Serpentine South")));
+        assert!(own(&["Tate Modern"], Some("Tate Modern Bankside")));
+        assert!(own(&["Barbican"], Some("Barbican Centre")));
+        assert!(!own(&["Clerkenwell"], Some("Clerkenwell")));
+        assert!(!own(&["Gallery"], Some("Gallery")));
+        assert!(!own(&["Whitechapel Gallery"], None));
+        assert!(!own(&["Whitechapel Gallery"], Some(" ")));
+        assert!(!own(&[], Some("Whitechapel Gallery")));
+        assert!(!own(&["Elsewhere Arts"], Some("Whitechapel Gallery")));
+        assert!(!own(
+            &["Serpentine North Gallery"],
+            Some("Serpentine South Gallery")
+        ));
     }
 
     #[test]

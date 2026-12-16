@@ -241,6 +241,82 @@ pub fn build(row: &SourceRow, config: &Config) -> Result<Box<dyn Source>, SkipRe
     }
 }
 
+/// The venues a source speaks for, as declared by our code and its row's
+/// `config` (never by what it scrapes): a venue site's dates, description,
+/// image and hours win only for events at these venues (plus its
+/// `display_name`; `repo::upsert_event`). Promoters, areas, APIs and
+/// aggregators have none.
+pub fn own_venues(row: &SourceRow) -> Vec<String> {
+    if let Some(platform) = row.platform.as_deref() {
+        return match platform {
+            artlogic::PLATFORM => artlogic::ArtlogicConfig::from_json(row.config.as_ref())
+                .map(|c| {
+                    std::iter::once(c.venue.name)
+                        .chain(c.locations.into_iter().filter_map(|l| l.name))
+                        .collect()
+                })
+                .unwrap_or_default(),
+            tec::PLATFORM => tec::TecConfig::from_json(row.config.as_ref())
+                .ok()
+                .and_then(|c| c.venue)
+                .map(|v| vec![v.name])
+                .unwrap_or_default(),
+            _ => Vec::new(),
+        };
+    }
+    let names: &[&str] = match row.key.as_str() {
+        barbican::KEY => barbican::OWN_VENUES,
+        blackheath_halls::KEY => blackheath_halls::OWN_VENUES,
+        cafe_oto::KEY => cafe_oto::OWN_VENUES,
+        camden_art_centre::KEY => camden_art_centre::OWN_VENUES,
+        conway_hall::KEY => conway_hall::OWN_VENUES,
+        courtauld::KEY => courtauld::OWN_VENUES,
+        serpentine::KEY => serpentine::OWN_VENUES,
+        sinfonia_smith_square::KEY => sinfonia_smith_square::OWN_VENUES,
+        design_museum::KEY => design_museum::OWN_VENUES,
+        estorick_collection::KEY => estorick_collection::OWN_VENUES,
+        foundling_museum::KEY => foundling_museum::OWN_VENUES,
+        four_corners::KEY => four_corners::OWN_VENUES,
+        garden_museum::KEY => garden_museum::OWN_VENUES,
+        goldsmiths_cca::KEY => goldsmiths_cca::OWN_VENUES,
+        handel_hendrix::KEY => handel_hendrix::OWN_VENUES,
+        headstone_manor::KEY => headstone_manor::OWN_VENUES,
+        horse_hospital::KEY => horse_hospital::OWN_VENUES,
+        hunterian_museum::KEY => hunterian_museum::OWN_VENUES,
+        ibraaz::KEY => ibraaz::OWN_VENUES,
+        lisson_gallery::KEY => lisson_gallery::OWN_VENUES,
+        london_review_bookshop::KEY => london_review_bookshop::OWN_VENUES,
+        lux::KEY => lux::OWN_VENUES,
+        mall_galleries::KEY => mall_galleries::OWN_VENUES,
+        october_gallery::KEY => october_gallery::OWN_VENUES,
+        old_royal_naval_college::KEY => old_royal_naval_college::OWN_VENUES,
+        royal_museums_greenwich::KEY => royal_museums_greenwich::OWN_VENUES,
+        photographers_gallery::KEY => photographers_gallery::OWN_VENUES,
+        ica::KEY => ica::OWN_VENUES,
+        soane_museum::KEY => soane_museum::OWN_VENUES,
+        somerset_house::KEY => somerset_house::OWN_VENUES,
+        south_london_gallery::KEY => south_london_gallery::OWN_VENUES,
+        stone_nest::KEY => stone_nest::OWN_VENUES,
+        union_chapel::KEY => union_chapel::OWN_VENUES,
+        wiltons_music_hall::KEY => wiltons_music_hall::OWN_VENUES,
+        english_national_opera::KEY => english_national_opera::OWN_VENUES,
+        the_old_church::KEY => the_old_church::OWN_VENUES,
+        the_showroom::KEY => the_showroom::OWN_VENUES,
+        gasworks::KEY => gasworks::OWN_VENUES,
+        two_temple_place::KEY => two_temple_place::OWN_VENUES,
+        wellcome_collection::KEY => wellcome_collection::OWN_VENUES,
+        whitechapel_gallery::KEY => whitechapel_gallery::OWN_VENUES,
+        william_morris_gallery::KEY => william_morris_gallery::OWN_VENUES,
+        william_morris_society::KEY => william_morris_society::OWN_VENUES,
+        chisenhale_gallery::KEY => chisenhale_gallery::OWN_VENUES,
+        vam::KEY => vam::OWN_VENUES,
+        club_606::KEY => club_606::OWN_VENUES,
+        vortex_jazz_club::KEY => vortex_jazz_club::OWN_VENUES,
+        _ => &[],
+    };
+    names.iter().map(|n| n.to_string()).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use std::time::Duration;

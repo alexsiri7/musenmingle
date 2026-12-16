@@ -39,6 +39,8 @@ const EVENTS_PATH: &str = "/content/v0/events";
 pub const PAGE_SIZE: u32 = 100;
 pub const MAX_PAGES: u64 = 3;
 const VENUE: &str = "Wellcome Collection";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUE];
 const ADDRESS: &str = "183 Euston Road, London NW1 2BE";
 const LAT: f64 = 51.525_900;
 const LNG: f64 = -0.133_960;

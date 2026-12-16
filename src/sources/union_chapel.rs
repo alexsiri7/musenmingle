@@ -59,6 +59,8 @@ const EVENT_PREFIX: &str = "/whats-on/";
 /// At most this many event pages a run (8 in-scope cards on 2026-11-08).
 pub const MAX_DETAILS: usize = 30;
 const VENUE_NAME: &str = "Union Chapel";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUE_NAME];
 const VENUE_ADDRESS: &str = "Compton Terrace, London N1 2UN";
 /// The chapel's own music series whose titles don't name a genre, as
 /// [`padded_words`] phrases, with their music subtag.

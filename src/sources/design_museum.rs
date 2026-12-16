@@ -58,6 +58,8 @@ const HUB_SLUGS: &[&str] = &[
 ];
 const SITE: &str = "https://designmuseum.org";
 const VENUE_NAME: &str = "Design Museum";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUE_NAME];
 const VENUE_ADDRESS: &str = "224-238 Kensington High Street, London W8 6AG";
 /// Approximate location of the building.
 const VENUE_LAT: f64 = 51.4994;

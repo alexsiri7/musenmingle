@@ -44,6 +44,8 @@ pub const KEY: &str = "conway-hall";
 const LISTING_PATH: &str = "/whats-on/";
 const EVENT_PREFIX: &str = "/whats-on/event/";
 const VENUE_NAME: &str = "Conway Hall";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUE_NAME];
 const VENUE_ADDRESS: &str = "25 Red Lion Square, London WC1R 4RL";
 /// Site categories whose events are out of scope.
 const SKIP_CATEGORIES: [&str; 2] = ["concerts", "film"];

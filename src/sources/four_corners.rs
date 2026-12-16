@@ -40,6 +40,8 @@ pub const KEY: &str = "four-corners";
 const LISTING_PATH: &str = "/whats-on/";
 const DETAIL_PREFIX: &str = "/whats-on/";
 const VENUE_NAME: &str = "Four Corners";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUE_NAME];
 const VENUE_ADDRESS: &str = "121 Roman Road, Bethnal Green, London E2 0QN";
 /// The building's OpenStreetMap location.
 const VENUE_LAT: f64 = 51.5289;

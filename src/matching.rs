@@ -149,7 +149,9 @@ pub fn venues_compatible(a: &MatchInput, b: &MatchInput) -> bool {
     venue_names_compatible(a.venue_name, b.venue_name) || coordinates_close(a, b)
 }
 
-fn venue_names_compatible(a: Option<&str>, b: Option<&str>) -> bool {
+/// Whether two venue names name the same venue: equal normalised keys, or
+/// one's word set contains the other's (at least two words).
+pub fn venue_names_compatible(a: Option<&str>, b: Option<&str>) -> bool {
     let (ka, kb) = (normalise_venue_for_key(a), normalise_venue_for_key(b));
     if ka == "unknown" || kb == "unknown" {
         return false;

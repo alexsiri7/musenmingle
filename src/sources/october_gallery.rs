@@ -65,6 +65,8 @@ pub const MAX_DETAIL_PAGES: usize = 10;
 const EXHIBITIONS_PATH: &str = "/exhibitions/";
 const EVENTS_PATH: &str = "/events/";
 const VENUE_NAME: &str = "October Gallery";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUE_NAME];
 const VENUE_ADDRESS: &str = "24 Old Gloucester Street, London WC1N 3AL";
 /// The gallery's own JSON-LD `geo`.
 const VENUE_LAT: f64 = 51.5215;

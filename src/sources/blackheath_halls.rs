@@ -65,6 +65,8 @@ pub const MAX_DETAILS: usize = 60;
 /// robots.txt's `Crawl-delay`, for the fetch timeout.
 const CRAWL_DELAY_SECS: u64 = 10;
 const VENUE_NAME: &str = "Blackheath Halls";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUE_NAME];
 const VENUE_ADDRESS: &str = "23 Lee Road, London SE3 9RQ";
 /// Words (as [`padded_words`]) in the labels or title of a concert that is
 /// not classical.

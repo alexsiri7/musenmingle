@@ -64,6 +64,8 @@ pub const MAX_DETAIL_PAGES: usize = 30;
 const LISTING_PATH: &str = "/whats-on/";
 const FILTER_PATH: &str = "/wp-json/williammorris/v1/filter";
 const VENUE_NAME: &str = "William Morris Gallery";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUE_NAME];
 const VENUE_ADDRESS: &str = "Lloyd Park, Forest Road, Walthamstow, London E17 4PP";
 /// William Morris Gallery (OSM way 181770911).
 const VENUE_LAT: f64 = 51.5913;

@@ -41,6 +41,8 @@ pub const MAX_DETAIL_PAGES: usize = 10;
 const LISTING_PATH: &str = "/";
 const SITE_HOST: &str = "goldsmithscca.art";
 const VENUE_NAME: &str = "Goldsmiths CCA";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUE_NAME];
 const VENUE_ADDRESS: &str = "St James', New Cross, London SE14 6AD";
 /// Approximate location of the building.
 const VENUE_LAT: f64 = 51.4758;

@@ -54,7 +54,9 @@ impl std::fmt::Display for Category {
 pub enum SourceKind {
     /// A third-party API (e.g. Ticketmaster).
     Api,
-    /// A venue's own website.
+    /// A venue's own website. It takes precedence in a merge only for
+    /// events at its own venues (`sources::own_venues` and its
+    /// `display_name`).
     Scraper,
     /// A third-party site listing many venues' events (none at present). It
     /// never takes precedence in a merge (it only fills gaps) and is the

@@ -57,6 +57,8 @@ pub const MAX_DETAIL_PAGES: usize = 20;
 const LISTING_PATH: &str = "/whats-on/";
 const SITE_HOST: &str = "ornc.org";
 const VENUE_NAME: &str = "Old Royal Naval College";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUE_NAME];
 const VENUE_ADDRESS: &str = "King William Walk, London SE10 9NN";
 /// The Painted Hall (OSM).
 const VENUE_LAT: f64 = 51.4829;

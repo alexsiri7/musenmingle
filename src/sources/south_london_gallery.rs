@@ -43,6 +43,8 @@ pub const MAX_RANGE_DAYS: i64 = 366;
 pub const EVENTS_PATH: &str = "/whats-on/events/events-film-talks/";
 pub const EXHIBITIONS_PATH: &str = "/whats-on/exhibitions/";
 const VENUE_NAME: &str = "South London Gallery";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUE_NAME];
 const VENUE_ADDRESS: &str = "65-67 Peckham Road, London SE5 8UH";
 
 /// Which listing a card came from.

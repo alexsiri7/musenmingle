@@ -46,6 +46,8 @@ pub const EVENTS_PATH: &str = "/events";
 pub const EXHIBITIONS_PATH: &str = "/exhibitions";
 pub const FUTURE_EXHIBITIONS_PATH: &str = "/exhibitions/in-the/future";
 const VENUE_NAME: &str = "Estorick Collection";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUE_NAME];
 const VENUE_ADDRESS: &str = "39a Canonbury Square, London N1 2AN";
 
 /// Which listing a card came from.

@@ -52,6 +52,8 @@ use crate::normalise::{
 pub const KEY: &str = "chisenhale-gallery";
 const LISTING_PATH: &str = "/whats-on/";
 const VENUE_NAME: &str = "Chisenhale Gallery";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUE_NAME];
 const VENUE_ADDRESS: &str = "64 Chisenhale Road, London E3 5QZ";
 /// Approximate location of the building.
 const VENUE_LAT: f64 = 51.5345;

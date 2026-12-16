@@ -62,6 +62,8 @@ pub const MAX_DETAILS: usize = 8;
 pub const EXHIBITIONS_PATH: &str = "/exhibitions/";
 pub const EVENTS_PATH: &str = "/events/";
 const VENUE_NAME: &str = "The Showroom";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUE_NAME];
 const VENUE_ADDRESS: &str = "63 Penfold Street, London NW8 8PQ";
 
 /// Which listing a card came from.

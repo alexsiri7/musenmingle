@@ -53,6 +53,8 @@ pub const MAX_DETAIL_PAGES: usize = 30;
 const LISTING_PATH: &str = "/whats-on/";
 const DETAIL_PREFIX: &str = "/event/";
 const VENUE_NAME: &str = "Foundling Museum";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUE_NAME];
 const VENUE_ADDRESS: &str = "40 Brunswick Square, London WC1N 1AZ";
 
 pub struct FoundlingMuseum {

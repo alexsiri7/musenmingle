@@ -64,6 +64,8 @@ pub const MAX_LISTING_PAGES: usize = 5;
 pub const MAX_DETAIL_PAGES: usize = 20;
 const LISTING_PATH: &str = "/whats-on";
 const VENUE_NAME: &str = "Sir John Soane's Museum";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUE_NAME];
 const VENUE_ADDRESS: &str = "13 Lincoln's Inn Fields, London WC2A 3BP";
 /// Approximate location of the building.
 const VENUE_LAT: f64 = 51.5170;

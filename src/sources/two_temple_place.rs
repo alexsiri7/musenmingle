@@ -47,6 +47,8 @@ pub const KEY: &str = "two-temple-place";
 const LISTING_PATH: &str = "/whats-on/";
 const DETAIL_PREFIX: &str = "/events/";
 const VENUE_NAME: &str = "Two Temple Place";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUE_NAME];
 const VENUE_ADDRESS: &str = "2 Temple Place, London WC2R 3BD";
 /// Words that mark a music event (skipped).
 const MUSIC_WORDS: &[&str] = &[

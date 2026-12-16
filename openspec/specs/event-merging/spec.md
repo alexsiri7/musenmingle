@@ -51,6 +51,13 @@ When merged sources disagree on a detail, the merged event SHALL take each field
 - THEN its start is 18:30
 - AND re-running ingestion does not change it
 
+#### Scenario: A venue site listing another venue's event
+- GIVEN an event at Whitechapel Gallery from Ticketmaster
+- AND another venue's site lists it at a different time
+- WHEN the event is merged
+- THEN its start stays Ticketmaster's
+- AND that site only fills gaps
+
 ### Requirement: Third-party listings sites only fill gaps
 
 A third-party listings site SHALL never win a field, only fill gaps, and pages SHALL link to the venue's own site before it.
