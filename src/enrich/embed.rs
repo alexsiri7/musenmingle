@@ -134,4 +134,63 @@ mod tests {
             text_hash(&embed_text(&f, Some(&e)))
         );
     }
+
+    fn facts(starts: DateTime<Utc>, ends: Option<DateTime<Utc>>) -> EventFacts {
+        EventFacts {
+            id: Uuid::nil(),
+            title: "Workshop".into(),
+            venue_name: Some("Garden Museum".into()),
+            starts_at: starts,
+            ends_at: ends,
+            category: "workshop".into(),
+            tags: vec![],
+            is_free: false,
+            price_min: None,
+            price_max: None,
+            currency: None,
+            description: None,
+            listed_by: vec![],
+        }
+    }
+
+    #[test]
+    fn dates_are_phrased_for_spans_all_day_and_timed_events() {
+        fn line2(starts: DateTime<Utc>, ends: Option<DateTime<Utc>>) -> String {
+            embed_text(&facts(starts, ends), None)
+                .lines()
+                .nth(1)
+                .unwrap()
+                .to_string()
+        }
+
+        assert_eq!(
+            line2(
+                Utc.with_ymd_and_hms(2026, 9, 26, 9, 0, 0).unwrap(),
+                Some(Utc.with_ymd_and_hms(2027, 1, 31, 18, 0, 0).unwrap())
+            ),
+            "workshop at Garden Museum, 26 Sep 2026 to 31 Jan 2027"
+        );
+        assert_eq!(
+            line2(Utc.with_ymd_and_hms(2026, 10, 3, 23, 0, 0).unwrap(), None),
+            "workshop at Garden Museum, on Sun 4 Oct 2026"
+        );
+        assert_eq!(
+            line2(Utc.with_ymd_and_hms(2026, 12, 6, 0, 0, 0).unwrap(), None),
+            "workshop at Garden Museum, on Sun 6 Dec 2026"
+        );
+        assert_eq!(
+            line2(
+                Utc.with_ymd_and_hms(2026, 12, 6, 11, 0, 0).unwrap(),
+                Some(Utc.with_ymd_and_hms(2026, 12, 6, 13, 0, 0).unwrap())
+            ),
+            "workshop at Garden Museum, on Sun 6 Dec 2026 at 11:00"
+        );
+        assert_eq!(
+            line2(
+                Utc.with_ymd_and_hms(2026, 12, 6, 11, 0, 0).unwrap(),
+                Some(Utc.with_ymd_and_hms(2026, 12, 5, 10, 0, 0).unwrap())
+            ),
+            "workshop at Garden Museum, on Sun 6 Dec 2026 at 11:00"
+        );
+    }
 }
