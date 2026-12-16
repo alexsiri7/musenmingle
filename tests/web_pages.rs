@@ -923,8 +923,13 @@ async fn home_filters_by_source_with_a_clearable_chip() {
 
     let p = get(&app, "/?source=somerset-house").await;
     assert_eq!(card_titles(&p.body), ["On both", "Somerset only"]);
+    // An invalid key is dropped, not rejected: the page is unfiltered.
     let p = get(&app, "/?source=Bad%20Key").await;
-    assert_eq!(p.status, StatusCode::BAD_REQUEST);
+    assert_eq!(p.status, StatusCode::OK, "{}", p.body);
+    assert_eq!(
+        card_titles(&p.body),
+        ["On both", "Barbican only", "Somerset only"]
+    );
     pool.close().await;
     db.drop_db().await;
 }
