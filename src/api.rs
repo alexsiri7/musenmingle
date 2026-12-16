@@ -136,7 +136,8 @@ pub fn router_with(
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 /// Requests handled at once across the whole site; more are answered 503
 /// at once instead of queueing. Far above the pool's size, because static
-/// files, thumbnails and tiles never touch the database.
+/// files and tiles never touch the database and a thumbnail is one keyed
+/// lookup.
 const MAX_IN_FLIGHT: usize = 256;
 
 fn bounded<S: Clone + Send + Sync + 'static>(
