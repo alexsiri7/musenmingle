@@ -250,6 +250,14 @@ async fn files_an_issue_without_visitor_text_and_dedupes_by_comment() {
         assert!(!b.contains(leak), "{leak} leaked: {b}");
     }
     assert!(b.contains("contact request #1"));
+    // The issue's pointer recovers exactly what the visitor sent (#497).
+    let lookup = "SELECT url, details, reply_email FROM events.contact_requests WHERE id = 1";
+    assert!(b.contains(&format!("`{lookup};`")), "{b}");
+    let (url, details, email): (String, String, Option<String>) =
+        sqlx::query_as(lookup).fetch_one(&pool).await.unwrap();
+    assert_eq!(url, "https://www.example-venue.org/whats-on");
+    assert_eq!(details, evil);
+    assert_eq!(email.as_deref(), Some("owner@example-venue.org"));
     assert_eq!(
         rows(&pool).await,
         [(
