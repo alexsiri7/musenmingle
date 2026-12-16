@@ -28,7 +28,8 @@ use std::net::IpAddr;
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
-use sha2::{Digest, Sha256};
+use hmac::{Hmac, Mac};
+use sha2::Sha256;
 use sqlx::{FromRow, PgPool};
 
 use crate::github::IssueFiler;
@@ -184,19 +185,37 @@ pub fn validate(form: &ContactForm) -> Result<Request, ContactInvalid> {
     })
 }
 
-fn sign(secret: &str, ts: i64) -> String {
-    let digest = Sha256::digest(format!("contact-form|{secret}|{ts}|{secret}"));
-    digest[..16].iter().map(|b| format!("{b:02x}")).collect()
+type HmacSha256 = Hmac<Sha256>;
+
+/// Bytes of the HMAC kept in a form token.
+const TOKEN_MAC_BYTES: usize = 16;
+
+/// The MAC over a form's render time. Its key is derived from `secret` (the
+/// IP salt) under its own label, so tokens are not keyed with the salt
+/// behind the stored IP hashes.
+fn token_mac(secret: &str, ts: i64) -> HmacSha256 {
+    let mut kdf = HmacSha256::new_from_slice(secret.as_bytes()).expect("HMAC takes any key length");
+    kdf.update(b"musenmingle contact-form token key");
+    let mut mac = HmacSha256::new_from_slice(&kdf.finalize().into_bytes())
+        .expect("HMAC takes any key length");
+    mac.update(ts.to_string().as_bytes());
+    mac
 }
 
 /// Hidden-field token recording when the form was rendered.
 pub fn form_token(secret: &str, now: DateTime<Utc>) -> String {
     let ts = now.timestamp();
-    format!("{ts}.{}", sign(secret, ts))
+    let tag = token_mac(secret, ts).finalize().into_bytes();
+    let sig: String = tag[..TOKEN_MAC_BYTES]
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    format!("{ts}.{sig}")
 }
 
 /// Whether `token` is ours and was issued between [`MIN_FILL_SECS`] and
-/// [`MAX_FORM_AGE_SECS`] before `now`.
+/// [`MAX_FORM_AGE_SECS`] before `now`. The signature is checked in
+/// constant time.
 pub fn token_ok(secret: &str, token: &str, now: DateTime<Utc>) -> bool {
     let Some((ts, sig)) = token.split_once('.') else {
         return false;
@@ -204,8 +223,25 @@ pub fn token_ok(secret: &str, token: &str, now: DateTime<Utc>) -> bool {
     let Ok(ts) = ts.parse::<i64>() else {
         return false;
     };
+    let Some(sig) = decode_sig(sig) else {
+        return false;
+    };
     let age = now.timestamp() - ts;
-    sig == sign(secret, ts) && (MIN_FILL_SECS..=MAX_FORM_AGE_SECS).contains(&age)
+    token_mac(secret, ts).verify_truncated_left(&sig).is_ok()
+        && (MIN_FILL_SECS..=MAX_FORM_AGE_SECS).contains(&age)
+}
+
+/// A token's hex signature, only at its full length (the MAC check would
+/// accept any shorter prefix).
+fn decode_sig(hex: &str) -> Option<[u8; TOKEN_MAC_BYTES]> {
+    if hex.len() != 2 * TOKEN_MAC_BYTES {
+        return None;
+    }
+    let mut sig = [0; TOKEN_MAC_BYTES];
+    for (byte, pair) in sig.iter_mut().zip(hex.as_bytes().chunks(2)) {
+        *byte = u8::from_str_radix(std::str::from_utf8(pair).ok()?, 16).ok()?;
+    }
+    Some(sig)
 }
 
 /// The answer to one submission.
@@ -501,6 +537,35 @@ mod tests {
         let forged = format!("{}.{}", t0.timestamp() - 60, tok.split_once('.').unwrap().1);
         assert!(!token_ok("salt", &forged, t0));
         assert!(!token_ok("salt", "", t0));
+    }
+
+    #[test]
+    fn tokens_reject_shortened_or_malformed_signatures() {
+        let t0: DateTime<Utc> = "2026-09-26T12:00:00Z".parse().unwrap();
+        let later = t0 + chrono::Duration::seconds(10);
+        let tok = form_token("salt", t0);
+        let (ts, sig) = tok.split_once('.').unwrap();
+        assert_eq!(sig.len(), 32);
+        for bad in [
+            format!("{ts}.{}", &sig[..2]),
+            format!("{ts}."),
+            format!("{ts}.{}", "z".repeat(32)),
+            format!("{ts}.{}é", &sig[..30]),
+            format!("{ts}.{sig}00"),
+        ] {
+            assert!(!token_ok("salt", &bad, later), "{bad}");
+        }
+    }
+
+    #[test]
+    fn token_is_hmac_under_a_key_derived_from_the_salt() {
+        // HMAC-SHA256(HMAC-SHA256("salt", label), "1790424000"), truncated,
+        // computed independently with Python's hmac module.
+        let t0: DateTime<Utc> = "2026-09-26T12:00:00Z".parse().unwrap();
+        assert_eq!(
+            form_token("salt", t0),
+            "1790424000.309d294a0ffb3007784bfb2684e077a1"
+        );
     }
 
     #[test]
