@@ -53,13 +53,22 @@ Links to venues SHALL let the venue see that visitors came from Muse & Mingle (o
 
 ### Requirement: Venues can reach us and be removed
 
-The About page SHALL state truthfully how Muse & Mingle collects, what it keeps, how it uses AI and what it does with visitors' data, and SHALL be updated whenever that behaviour changes. A contact form SHALL let a venue ask for changes or removal; each request SHALL be stored and filed for the owner, protected against spam, with any reply email kept out of the public tracker. Removal requests SHALL be honoured within 7 days.
+The About page SHALL state truthfully how Muse & Mingle collects, what it keeps, how it uses AI and what it does with visitors' data, and SHALL be updated whenever that behaviour changes. A contact form SHALL let a venue ask for changes or removal; each request SHALL be stored and filed for the owner, protected against spam, with any reply email kept out of the public tracker.
 
 #### Scenario: Venue asks to be removed
 - GIVEN a venue submits the contact form asking for removal
 - WHEN the request is accepted
 - THEN it is filed for the owner without the venue's email address
-- AND the venue's events are removed within 7 days
+
+### Requirement: Removal requests require venue confirmation
+
+Removal requests SHALL be honoured within 7 days of confirming they come from the venue (an email from an address at the venue's registrable domain, or from the contact address published on its website); until then nothing SHALL be removed.
+
+#### Scenario: Removal confirmed from the venue's own domain
+- GIVEN a venue's removal request has been filed
+- WHEN the venue confirms it from an address at its own registrable domain or the contact address published on its website
+- THEN nothing is removed until that confirmation arrives
+- AND once confirmed, the venue's events are removed within 7 days
 
 ### Requirement: Declined sites are recorded and not retried
 

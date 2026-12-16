@@ -3241,7 +3241,10 @@ async fn about() -> Response {
                     p {
                         "If you'd rather we didn't list your events, or want something changed "
                         "(wrong details, or you'd prefer we didn't use your images), tell us and "
-                        "we'll act on it. We remove a venue's listings within 7 days of a request. "
+                        "we'll act on it. Before removing a venue's listings we check the request "
+                        "really comes from the venue: by email from an address on the venue's own "
+                        "domain, or through the contact address published on its website. Until "
+                        "then nothing is removed; once confirmed, we remove them within 7 days. "
                         "Just " a href="/contact" { "use our contact form" } "."
                     }
                 }
@@ -3378,7 +3381,9 @@ fn contact_form(state: &AppState, f: &crate::contact::ContactForm, error: Option
                 maxlength=(MAX_DETAILS_CHARS) aria-describedby="details-hint" { (f.details) }
             label for="contact-email" { "Your email (optional)" }
             p class="small" id="email-hint" {
-                "Only if you'd like a reply. We only use it to reply to you, and it is never published."
+                "Only if you'd like a reply. For a removal, an address on your venue's own domain "
+                "lets us confirm the request is yours. We only use it to reply to you, and it is "
+                "never published."
             }
             input id="contact-email" name="reply_email" type="email" maxlength=(MAX_EMAIL_CHARS)
                 autocomplete="email" aria-describedby="email-hint" value=(f.reply_email);
@@ -3405,8 +3410,9 @@ fn contact_page_with(status: StatusCode, heading: &str, body: Markup) -> Respons
                 html! { (heading) },
                 Some(html! {
                     "For venues and site owners: ask us to remove your listings, correct an event, "
-                    "or anything else. We remove a venue's listings within 7 days of a request. "
-                    "No account needed."
+                    "or anything else. We remove a venue's listings within 7 days of confirming "
+                    "the request comes from the venue (by email from its own domain, or through "
+                    "the contact address on its website). No account needed."
                 }),
             ))
             div class="page-body" { div class="wrap-x" { (body) } }
@@ -3456,7 +3462,12 @@ async fn contact_submit(
             "Thanks, we've got it",
             html! {
                 div class="outcome" role="status" {
-                    p { "We read every request. We remove a venue's listings within 7 days, and we'll reply if you left an email address." }
+                    p {
+                        "We read every request. Before removing a venue's listings we confirm the "
+                        "request comes from the venue, by email from an address on its own domain "
+                        "or through the contact address on its website, and we remove them within "
+                        "7 days of that. We'll reply if you left an email address."
+                    }
                 }
                 p { a class="arrow-link" href="/" { "← Back to events" } }
             },

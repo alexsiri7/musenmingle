@@ -106,7 +106,7 @@ There is no local Docker; never try to use testcontainers.
     on" link.
 11. **`/about` must stay true.** It makes public promises (robots.txt, the
     MuseNMingleBot UA linking to `/about#for-venues`, 2 s default rate limit,
-    excerpts, credited thumbnails, no cookies, removal within 7 days via
+    excerpts, credited thumbnails, no cookies, removal within 7 days of confirming ownership via
     `docs/venue-requests.md`, the `/contact` form, and `#ai`: what the AI
     sees, the "✨ AI note" label, zero-retention chat model, the embedding
     model's retention, no visitor data). If you change any of that

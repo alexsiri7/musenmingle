@@ -32,8 +32,9 @@ CAPTCHA and no third-party scripts. Visitor text never reaches GitHub,
 because coding agents read the issues there.
 
 The About page promises that we act on every request and **remove a venue's
-listings within 7 days**, so the owner checks the `venue-request` label at
-least **weekly**. Reply (if an email was given) from your own mail client,
+listings within 7 days of confirming the request comes from the venue** (see
+"Confirm it's the venue" below), so the owner checks the `venue-request`
+label at least **weekly**. Reply (if an email was given) from your own mail client,
 then note it on the issue.
 
 (`.github/ISSUE_TEMPLATE/venue-request.md` stays for internal use; it is not
@@ -46,7 +47,30 @@ migrations on start) and the next ingest tick (≤ 15 min) runs
 
 ## Stop listing our events (removal)
 
-One migration, e.g. `migrations/<timestamp>_owner_request_<key>.sql`:
+### Confirm it's the venue
+
+The form is anonymous, so anyone can ask for any venue to be removed. Before
+writing the migration, confirm the request comes from the venue, in one of
+two ways:
+
+- an email from an address at the venue's **registrable domain** (the
+  request's `domain`, e.g. `someone@barbican.org.uk` for `barbican.org.uk`):
+  if the request gave a reply email there, write to it and wait for the
+  answer (a reply proves the sender reads that mailbox; the address typed
+  into the form alone proves nothing);
+- otherwise, write to the **contact address published on the venue's own
+  website** (its contact or press page, found yourself, not one given in the
+  request) and ask them to confirm.
+
+Note on the issue how it was confirmed ("reply from the venue's domain" or
+"the venue's published contact address", and the date; never an email
+address, which stays out of GitHub). **Until it is confirmed the
+issue waits and nothing is deleted or disabled**; the 7 days run from the
+confirmation. If nobody confirms, close the issue as not confirmed.
+
+### The migration
+
+Once confirmed, one migration, e.g. `migrations/<timestamp>_owner_request_<key>.sql`:
 
 ```sql
 -- Owner request: <venue>, <issue URL>.
