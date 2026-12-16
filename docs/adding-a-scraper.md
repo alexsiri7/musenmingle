@@ -117,14 +117,17 @@ cargo fmt && cargo clippy --all-targets --all-features -- -D warnings && cargo t
 The scraper QA check (README, "Scraper QA") files `Scraper check: <key> — …`
 issues when an AI comparison of a source's pages with what we stored finds
 wrong fields or events we missed. The issue lists the page URLs, the fetch
-date and a table of our stored value, what the page says and a verbatim
-quote. The AI can be wrong: check each row on the page first. Then:
+date and a table of our stored value and a verbatim quote from the page
+(the judge's own reading of each field stays in `events.qa_checks.verdict`,
+out of the issue). The AI can be wrong: check each row on the page first.
+Then:
 
 1. Save the pages listed (with the MuseNMingleBot UA, as in the workflow
    above) as `tests/fixtures/scrapers/<key>/qa-<YYYY-MM-DD>.html` (suffix
    `-2`, `-3`, … if several).
-2. Add a snapshot test on them whose expected values are the page's, i.e.
-   the "page says" column, and fix the scraper until it passes. This is the
+2. Add a snapshot test on them whose expected values are the page's, as
+   the saved page shows them (the quotes point to where), and fix the
+   scraper until it passes. This is the
    regression test. If it already passes, the scraper was right and the
    judge misread the page: find what its input (`qa::input::page_text`)
    leaves out of the saved page, fix that with a unit test, and bump
