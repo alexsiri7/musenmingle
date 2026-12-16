@@ -154,6 +154,8 @@ async fn form_renders_with_honeypot_and_token() {
         "We only use it to reply to you",
         "name=\"website\"",
         "name=\"token\"",
+        "the request comes from the venue (by email from its own domain, or through \
+         the contact address on its website)",
     ] {
         assert!(html.contains(needle), "missing {needle}");
     }
@@ -180,6 +182,11 @@ async fn honeypot_and_too_fast_submissions_are_dropped_silently() {
     .await;
     assert_eq!(status, StatusCode::OK);
     assert!(html.contains("Thanks, we&#39;ve got it") || html.contains("Thanks, we've got it"));
+    assert!(html.contains(
+        "listings we confirm the request comes from the venue, \
+         by email from an address on its own domain or through the contact address on its \
+         website"
+    ));
 
     // Token issued just now: too fast.
     let fast = url::form_urlencoded::Serializer::new(String::new())

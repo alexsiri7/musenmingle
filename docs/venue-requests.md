@@ -53,11 +53,19 @@ The form is anonymous, so anyone can ask for any venue to be removed. Before
 writing the migration, confirm the request comes from the venue, in one of
 two ways:
 
-- an email from an address at the venue's **registrable domain** (the
-  request's `domain`, e.g. `someone@barbican.org.uk` for `barbican.org.uk`):
-  if the request gave a reply email there, write to it and wait for the
-  answer (a reply proves the sender reads that mailbox; the address typed
-  into the form alone proves nothing);
+- an email from an address at the venue's **registrable domain**, e.g.
+  `someone@barbican.org.uk` for `barbican.org.uk`. Establish that domain
+  yourself, never from the request: the request's `domain` is whatever the
+  visitor typed, and a look-alike domain they own would "confirm" itself.
+  Take it from the venue's own source, the site we already scrape (`SELECT
+  key, display_name, domain FROM events.sources WHERE display_name ILIKE
+  '%<venue>%';`, its `domain` without a leading `www.`), and go on this way
+  only if the request's `domain` is that same domain; if the venue has no
+  source of its own (it only appears through e.g. Ticketmaster), or the
+  domains differ, use the next way instead. If the request gave a reply
+  email at that domain, write to it and wait for the answer (a reply proves
+  the sender reads that mailbox; the address typed into the form alone
+  proves nothing);
 - otherwise, write to the **contact address published on the venue's own
   website** (its contact or press page, found yourself, not one given in the
   request) and ask them to confirm.
