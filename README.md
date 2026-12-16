@@ -442,8 +442,9 @@ cron ─────▶ |  musenmingle-ingest   |        |       musenmingle-api
   clients are grouped by /64) may make 5 stored submissions per hour and 20
   per day, duplicates included; beyond that, 429 with `Retry-After`. The
   URL is never fetched. GitHub issues and comments from both forms share a
-  site-wide daily cap (`FORM_ISSUES_PER_DAY`, `src/issue_cap.rs`): past it,
-  submissions stay pending, are filed oldest first on later days, and the
+  site-wide daily cap (`FORM_ISSUES_PER_DAY`, `src/issue_cap.rs`); site
+  suggestions may use at most half of it (rounded up), so the rest is kept
+  for contact requests. Past it, submissions stay pending, are filed oldest first on later days, and the
   owner gets one ntfy digest a day while any are held.
 - **Read API** (`src/api.rs`, `src/listing.rs`; documented in
   [`docs/api.md`](docs/api.md)): `GET /v1/events` filters by London date
@@ -822,7 +823,7 @@ Both binaries apply pending migrations on start (sqlx takes a migration lock).
 | `SUGGESTION_IP_SALT` | api | — (required) | Secret salt for hashing submitter IPs |
 | `SUGGESTION_RATE_PER_HOUR` | api | `5` | Stored suggestions per client IP per hour |
 | `SUGGESTION_RATE_PER_DAY` | api | `20` | Stored suggestions per client IP per day |
-| `FORM_ISSUES_PER_DAY` | both | `20` | GitHub issues/comments the site's forms may file per London day; the rest wait as pending and the owner gets one ntfy digest per day |
+| `FORM_ISSUES_PER_DAY` | both | `20` | GitHub issues/comments the site's forms may file per London day (site suggestions at most half, rounded up; the rest is kept for contact requests); the rest wait as pending and the owner gets one ntfy digest per day |
 | `TRUSTED_PROXY_COUNT` | api | `0` | Proxies whose `X-Forwarded-For` entries are trusted (Railway: `1`) |
 | `PORT` | api | `8080` | HTTP port |
 | `CANONICAL_HOST` | api | unset → no redirect | Host that requests to `LEGACY_HOSTS` are redirected to (301 for GET/HEAD, 308 otherwise; path and query kept; `/healthz` never redirects) |

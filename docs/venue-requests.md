@@ -20,7 +20,10 @@ needed. Each request:
 - also waits as `pending_issue` when the site's forms have used up the day's
   GitHub issue cap (`FORM_ISSUES_PER_DAY`, default 20); it is filed, oldest
   first, on a later day, and meanwhile the owner gets an ntfy digest once a
-  day.
+  day. Contact requests may use the whole cap but site suggestions only
+  half of it (rounded up), so spam suggestions can't use up venue
+  requests' slots, and the ingest run files pending contact requests
+  before pending suggestions.
 
 Spam protection: a honeypot field, a signed form timestamp (submissions
 under 3 s are dropped), 3 requests per hour / 10 per day per IP hash (an

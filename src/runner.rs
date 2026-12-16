@@ -18,8 +18,8 @@
 //! 6. keep AI fields in step with the stored facts (`crate::enrich::sync`)
 //!    and, when a Requesty key is configured, run the AI enrichment and
 //!    embedding pass within its spend caps (`crate::enrich`);
-//! 7. file GitHub issues for site suggestions and contact requests the API
-//!    left pending, within the forms' daily cap, and send the owner's daily
+//! 7. file GitHub issues for contact requests and site suggestions the API
+//!    left pending, in that order, within the forms' daily cap, and send the owner's daily
 //!    digest while the cap holds some back (`crate::issue_cap`).
 
 use std::time::Duration;
@@ -263,15 +263,7 @@ impl Runner {
         if let Some(filer) = self.health.filer() {
             let per_day = self.form_issues.per_day;
             let mut capped = false;
-            match suggestions::file_pending(&self.pool, filer, now, per_day).await {
-                Ok((filed, held)) => {
-                    capped |= held;
-                    if !filed.is_empty() {
-                        tracing::info!(issues = ?filed, "filed pending site suggestions");
-                    }
-                }
-                Err(e) => tracing::error!(error = %e, "filing pending site suggestions failed"),
-            }
+            // Contact requests first: they may carry removal requests.
             match crate::contact::file_pending(&self.pool, filer, now, per_day).await {
                 Ok((delivered, held)) => {
                     capped |= held;
@@ -280,6 +272,15 @@ impl Runner {
                     }
                 }
                 Err(e) => tracing::error!(error = %e, "filing pending contact requests failed"),
+            }
+            match suggestions::file_pending(&self.pool, filer, now, per_day).await {
+                Ok((filed, held)) => {
+                    capped |= held;
+                    if !filed.is_empty() {
+                        tracing::info!(issues = ?filed, "filed pending site suggestions");
+                    }
+                }
+                Err(e) => tracing::error!(error = %e, "filing pending site suggestions failed"),
             }
             self.form_issues.digest(&self.pool, now, capped).await;
         } else {

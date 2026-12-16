@@ -4,7 +4,10 @@
 //! causes takes a slot for the London day first ([`reserve`]); without one
 //! the submission stays pending, the ingest run files it on a later day
 //! (oldest first), and meanwhile the owner gets one ntfy digest a day
-//! ([`FormIssueCap::digest`]). Health and QA issues are not capped.
+//! ([`FormIssueCap::digest`]). Site suggestions may only take a slot while
+//! the day's total is below [`suggestion_limit`] (half the cap, rounded up),
+//! so made-up domains can't use up the slots contact requests (removal
+//! requests among them) need (#504). Health and QA issues are not capped.
 
 use chrono::{DateTime, Utc};
 use sqlx::PgPool;
@@ -24,6 +27,21 @@ const ALERT_TITLE: &str = "Muse & Mingle: form submissions waiting";
 pub async fn reserve(pool: &PgPool, per_day: u32, now: DateTime<Utc>) -> sqlx::Result<bool> {
     let per_day = i32::try_from(per_day).unwrap_or(i32::MAX);
     repo::reserve_form_issue(pool, crate::normalise::london_date(now), per_day).await
+}
+
+/// The day's total below which a site suggestion may still take a slot;
+/// contact requests may use the whole `per_day`.
+pub fn suggestion_limit(per_day: u32) -> u32 {
+    per_day.div_ceil(2)
+}
+
+/// [`reserve`] for a site suggestion: only within [`suggestion_limit`].
+pub async fn reserve_suggestion(
+    pool: &PgPool,
+    per_day: u32,
+    now: DateTime<Utc>,
+) -> sqlx::Result<bool> {
+    reserve(pool, suggestion_limit(per_day), now).await
 }
 
 /// The cap as the ingest runner applies it to pending submissions.
@@ -93,8 +111,22 @@ impl FormIssueCap {
 
 fn digest_body(suggestions: i64, contacts: i64, per_day: u32) -> String {
     format!(
-        "{suggestions} site suggestion(s) and {contacts} contact request(s) are waiting: today's cap \
-         of {per_day} GitHub issues from the site's forms is reached (FORM_ISSUES_PER_DAY). They \
-         are filed oldest first as the cap allows."
+        "{suggestions} site suggestion(s) and {contacts} contact request(s) are waiting: the site's \
+         forms have used today's GitHub issue cap (FORM_ISSUES_PER_DAY = {per_day}; site \
+         suggestions may use {} of it). They are filed oldest first as the cap allows.",
+        suggestion_limit(per_day)
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn suggestions_get_half_the_cap_rounded_up() {
+        assert_eq!(suggestion_limit(1), 1);
+        assert_eq!(suggestion_limit(2), 1);
+        assert_eq!(suggestion_limit(20), 10);
+        assert_eq!(suggestion_limit(21), 11);
+    }
 }

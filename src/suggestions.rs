@@ -7,7 +7,8 @@
 //! stored row, duplicates included, counts toward the submitter's rate limit,
 //! keyed by a salted hash of the client's [`rate_limit_key`] (an IPv6
 //! client's whole /64). An accepted suggestion becomes one `new-scraper`
-//! GitHub issue, within the site-wide daily cap ([`crate::issue_cap`]); if
+//! GitHub issue, within suggestions' share of the site-wide daily cap
+//! ([`crate::issue_cap::suggestion_limit`]); if
 //! the cap is reached or GitHub is unreachable the row stays `pending` and
 //! the next ingest run files it ([`file_pending`]). The issue carries only
 //! the registrable domain and the row id ([`issue_body`]); the note and the
@@ -370,7 +371,7 @@ async fn file_issue(
     sub: &Submission,
     per_day: u32,
 ) -> anyhow::Result<Option<i64>> {
-    if !issue_cap::reserve(pool, per_day, Utc::now()).await? {
+    if !issue_cap::reserve_suggestion(pool, per_day, Utc::now()).await? {
         return Ok(None);
     }
     let body = issue_body(id, &sub.domain, sub.note.is_some());
@@ -383,8 +384,8 @@ async fn file_issue(
 
 /// File issues for suggestions left `pending` (created before
 /// `now - RETRY_GRACE`). An open `new-scraper` issue with the same title is
-/// adopted instead of filing a second one; new issues stop at the daily cap
-/// of `per_day`. Returns the issue numbers, and whether the cap stopped it.
+/// adopted instead of filing a second one; new issues stop at suggestions'
+/// share of the daily cap of `per_day`. Returns the issue numbers, and whether the cap stopped it.
 pub async fn file_pending(
     pool: &PgPool,
     filer: &dyn IssueFiler,
@@ -402,7 +403,7 @@ pub async fn file_pending(
         let n = match open.iter().find(|i| i.title == title) {
             Some(existing) => existing.number,
             None => {
-                if !issue_cap::reserve(pool, per_day, now).await? {
+                if !issue_cap::reserve_suggestion(pool, per_day, now).await? {
                     return Ok((filed, true));
                 }
                 let body = issue_body(s.id, &s.domain, s.note.is_some());
