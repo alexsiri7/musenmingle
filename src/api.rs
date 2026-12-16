@@ -13,6 +13,8 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
+use axum::BoxError;
+use axum::error_handling::HandleErrorLayer;
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{ConnectInfo, Path, RawQuery, State};
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
@@ -24,7 +26,11 @@ use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;
+use sqlx::postgres::PgPoolOptions;
+use tower::ServiceBuilder;
+use tower::limit::GlobalConcurrencyLimitLayer;
 use tower_http::cors::{AllowOrigin, CorsLayer};
+use tower_http::timeout::TimeoutLayer;
 use uuid::Uuid;
 
 use crate::health::{HealthStatus, RunStats};
@@ -38,6 +44,9 @@ use crate::suggestions::{Outcome, Suggestions};
 #[derive(Clone)]
 pub struct AppState {
     pub pool: PgPool,
+    /// `/healthz`'s own connection, so its check never queues behind the
+    /// site's requests for [`AppState::pool`].
+    health_pool: PgPool,
     pub suggestions: Arc<Suggestions>,
     pub github_repo: Arc<str>,
     /// Home-page quick-pick counts, cached for 5 minutes.
@@ -87,8 +96,7 @@ pub fn router_with(
         .allow_origin(AllowOrigin::list(settings.cors_origins))
         .allow_methods([Method::GET, Method::POST])
         .allow_headers([header::CONTENT_TYPE]);
-    Router::new()
-        .route("/healthz", get(healthz))
+    let site = Router::new()
         .route("/v1/events", get(list_events))
         .route("/v1/events/{id}", get(get_event))
         .route("/v1/events/{id}/similar", get(get_similar))
@@ -101,10 +109,17 @@ pub fn router_with(
                 .clone()
                 .map(crate::web::map::tile_routes)
                 .unwrap_or_default(),
-        )
+        );
+    // `/healthz` stays outside the bounds and off the site's pool, so that
+    // load the service is shedding does not also fail its health check.
+    bounded(site, REQUEST_TIMEOUT, MAX_IN_FLIGHT)
+        .route("/healthz", get(healthz))
         .layer(cors)
         .layer(axum::middleware::map_response(security_headers))
         .with_state(AppState {
+            health_pool: PgPoolOptions::new()
+                .max_connections(1)
+                .connect_lazy_with((*pool.connect_options()).clone()),
             pool,
             suggestions: Arc::new(suggestions),
             github_repo: settings.github_repo.into(),
@@ -112,6 +127,36 @@ pub fn router_with(
             tiles,
             transit: transit.map(Arc::new),
         })
+}
+
+/// How long a request may take to produce its response head before it is
+/// answered 503. Above the slowest legitimate path: a form post waits for
+/// the pool (10 s), then for GitHub (`GITHUB_TIMEOUT`, 10 s). Its database
+/// work is also bounded by `db::API_STATEMENT_TIMEOUT`.
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+/// Requests handled at once across the whole site; more are answered 503
+/// at once instead of queueing. Far above the pool's size, because static
+/// files and tiles never touch the database and a thumbnail is one keyed
+/// lookup.
+const MAX_IN_FLIGHT: usize = 256;
+
+fn bounded<S: Clone + Send + Sync + 'static>(
+    router: Router<S>,
+    timeout: Duration,
+    max_in_flight: usize,
+) -> Router<S> {
+    router.layer(
+        ServiceBuilder::new()
+            .layer(HandleErrorLayer::new(|_: BoxError| async {
+                StatusCode::SERVICE_UNAVAILABLE
+            }))
+            .load_shed()
+            .layer(GlobalConcurrencyLimitLayer::new(max_in_flight))
+            .layer(TimeoutLayer::with_status_code(
+                StatusCode::SERVICE_UNAVAILABLE,
+                timeout,
+            )),
+    )
 }
 
 /// Response headers every response carries (JSON, static assets, errors and
@@ -146,7 +191,7 @@ async fn security_headers(mut resp: Response) -> Response {
 async fn healthz(State(state): State<AppState>) -> (StatusCode, Json<Value>) {
     let db = tokio::time::timeout(
         Duration::from_secs(3),
-        sqlx::query_scalar::<_, i32>("SELECT 1").fetch_one(&state.pool),
+        sqlx::query_scalar::<_, i32>("SELECT 1").fetch_one(&state.health_pool),
     )
     .await;
     match db {
@@ -1123,5 +1168,55 @@ mod tests {
             // Refused before the database is touched (it is unreachable here).
             assert_eq!(resp.status(), StatusCode::FORBIDDEN, "{uri}");
         }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn slow_requests_time_out_with_503() {
+        let app = bounded(
+            Router::new().route("/slow", get(std::future::pending::<()>)),
+            REQUEST_TIMEOUT,
+            MAX_IN_FLIGHT,
+        );
+        let resp = app
+            .oneshot(Request::get("/slow").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::SERVICE_UNAVAILABLE);
+    }
+
+    #[tokio::test]
+    async fn requests_beyond_the_limit_are_shed_with_503() {
+        let (entered, mut in_handler) = tokio::sync::mpsc::unbounded_channel();
+        let app = bounded(
+            Router::new()
+                .route(
+                    "/hold",
+                    get(move || {
+                        let _ = entered.send(());
+                        std::future::pending::<()>()
+                    }),
+                )
+                .route("/other", get(|| async { "ok" })),
+            Duration::from_secs(3600),
+            1,
+        );
+        let held = tokio::spawn(
+            app.clone()
+                .oneshot(Request::get("/hold").body(Body::empty()).unwrap()),
+        );
+        in_handler.recv().await.unwrap();
+        let resp = app
+            .clone()
+            .oneshot(Request::get("/other").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::SERVICE_UNAVAILABLE);
+        held.abort();
+        let _ = held.await;
+        let resp = app
+            .oneshot(Request::get("/other").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
     }
 }
