@@ -7,6 +7,7 @@ use common::fixture;
 use musenmingle::config::RateLimitConfig;
 use musenmingle::fetch::FetchContext;
 use musenmingle::model::Category;
+use musenmingle::qa::input::{PageKind, page_text};
 use musenmingle::sources::Source;
 use musenmingle::sources::photographers_gallery::{PhotographersGallery, next_page, parse_listing};
 use url::Url;
@@ -79,6 +80,43 @@ fn qa_2026_09_29_page_values() {
             "ends_at": talk.ends_at,
             "all_day": talk.all_day,
             "category": talk.category,
+        })
+    );
+}
+
+/// Issue #489: the scraper check of 2026-12-14 found "NINAGAWA Mika: Captive
+/// Blooms" stored at the gallery; its detail page says "Location: Soho
+/// Photography Quarter", the outdoor displays in the streets around it.
+/// Listing and detail page captured 2026-12-16; expected values are the page's.
+#[test]
+fn qa_2026_12_14_page_values() {
+    const QUOTE: &str = "Location: Soho Photography Quarter";
+    let detail = fixture(&format!("{DIR}/qa-2026-12-14-2.html"));
+    let (detail_text, _) = page_text(&detail, PageKind::Detail, false);
+    assert!(
+        detail_text
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .contains(QUOTE),
+        "{detail_text}"
+    );
+
+    let s = PhotographersGallery::new(SITE.parse().unwrap());
+    let url = Url::parse(&format!("{SITE}/whats-on")).unwrap();
+    let listing = parse_listing(&fixture(&format!("{DIR}/qa-2026-12-14.html")), &url);
+    let raw = listing
+        .iter()
+        .find(|r| r.source_event_id == "ninagawa-mika-captive-blooms")
+        .expect("listed");
+    let e = s.normalise(raw).expect("normalise").expect("in scope");
+    insta::assert_json_snapshot!(
+        "photographers_gallery_qa_2026_12_14",
+        serde_json::json!({
+            "title": e.title,
+            "venue_name": e.venue_name,
+            "address": e.address,
+            "category": e.category,
         })
     );
 }

@@ -30,8 +30,10 @@
 //! * Terms allow personal use only, so the seed row is facts + link only;
 //!   the summary and image are still emitted as found (the upsert applies the
 //!   policy).
-//! * The listing states no prices, so price is unknown. Every item is placed
-//!   at the gallery.
+//! * The listing states no prices, so price is unknown. Items are placed at
+//!   the gallery, except the Soho Photography Quarter's outdoor displays:
+//!   they get the venue name "Soho Photography Quarter" and no address, and
+//!   `events.venue_aliases` marks that name as an area, not a venue (#489).
 
 use async_trait::async_trait;
 use chrono::{DateTime, NaiveDate, NaiveTime, Utc};
@@ -51,6 +53,9 @@ const LISTING_PATH: &str = "/whats-on";
 const DETAIL_PREFIX: &str = "/whats-on/";
 const VENUE_NAME: &str = "The Photographers' Gallery";
 const VENUE_ADDRESS: &str = "16–18 Ramillies Street, London W1F 7LW";
+/// The Soho streets around the gallery where its outdoor displays hang; an
+/// area with no address, mapped to no venue by `events.venue_aliases`.
+const SPQ_NAME: &str = "Soho Photography Quarter";
 
 pub struct PhotographersGallery {
     base_url: Url,
@@ -235,15 +240,20 @@ pub fn parse_when(text: &str) -> Result<When, SourceError> {
     }
 }
 
-/// Category from the teaser's post type(s); `None` means out of scope.
-pub fn category(post_type: &str) -> Option<Category> {
-    let types: Vec<String> = post_type
+/// The teaser's post type(s), lower-cased.
+fn post_types(post_type: &str) -> Vec<String> {
+    post_type
         .split([',', '‚'])
         .map(|t| clean_text(t).to_lowercase())
         .filter(|t| !t.is_empty())
-        .collect();
+        .collect()
+}
+
+/// Category from the teaser's post type(s); `None` means out of scope.
+pub fn category(post_type: &str) -> Option<Category> {
+    let types = post_types(post_type);
     let has = |want: &str| types.iter().any(|t| t == want);
-    if has("exhibition") || has("exhibitions") || has("soho photography quarter") {
+    if has("exhibition") || has("exhibitions") || in_soho_photography_quarter(post_type) {
         Some(Category::Exhibition)
     } else if has("workshops & courses") {
         Some(Category::Workshop)
@@ -252,6 +262,14 @@ pub fn category(post_type: &str) -> Option<Category> {
     } else {
         None
     }
+}
+
+/// Whether the item is one of the Soho Photography Quarter's outdoor
+/// displays rather than something in the gallery.
+pub fn in_soho_photography_quarter(post_type: &str) -> bool {
+    post_types(post_type)
+        .iter()
+        .any(|t| t == "soho photography quarter")
 }
 
 fn is_open_call(title: &str) -> bool {
@@ -285,14 +303,19 @@ pub fn normalise_payload(payload: &Value) -> Result<Option<NewEvent>, SourceErro
         ),
         When::Starts(day, time) => (london_to_utc(day.and_time(time)), None, false),
     };
+    let (venue, address) = if text("post_type").is_some_and(in_soho_photography_quarter) {
+        (SPQ_NAME, None)
+    } else {
+        (VENUE_NAME, Some(VENUE_ADDRESS))
+    };
 
     Ok(Some(NewEvent {
         sessions: Vec::new(),
-        dedupe_key: dedupe_key(&title, starts_at, Some(VENUE_NAME)),
+        dedupe_key: dedupe_key(&title, starts_at, Some(venue)),
         description: clean_description(text("summary")),
         title,
-        venue_name: Some(VENUE_NAME.to_string()),
-        address: Some(VENUE_ADDRESS.to_string()),
+        venue_name: Some(venue.to_string()),
+        address: address.map(str::to_string),
         lat: None,
         lng: None,
         starts_at,
@@ -475,6 +498,25 @@ mod tests {
         .unwrap()
         .unwrap();
         assert_eq!(e.starts_at.to_rfc3339(), "2026-10-24T14:00:00+00:00");
+    }
+
+    #[test]
+    fn soho_photography_quarter_is_not_at_the_gallery() {
+        for post_type in [
+            "Soho Photography Quarter",
+            "Exhibition, Soho Photography Quarter",
+        ] {
+            let e = normalise_payload(&payload(
+                Some(post_type),
+                "NINAGAWA Mika: Captive Blooms",
+                "19 Jun 2026 - 01 Jun 2027",
+            ))
+            .unwrap()
+            .unwrap();
+            assert_eq!(e.venue_name.as_deref(), Some("Soho Photography Quarter"));
+            assert_eq!(e.address, None);
+            assert_eq!(e.category, Category::Exhibition);
+        }
     }
 
     #[test]

@@ -1,0 +1,10 @@
+---
+source: tests/source_photographers_gallery.rs
+expression: "serde_json::json!({\n    \"title\": e.title, \"venue_name\": e.venue_name, \"address\": e.address,\n    \"category\": e.category,\n})"
+---
+{
+  "address": null,
+  "category": "exhibition",
+  "title": "NINAGAWA Mika: Captive Blooms",
+  "venue_name": "Soho Photography Quarter"
+}
