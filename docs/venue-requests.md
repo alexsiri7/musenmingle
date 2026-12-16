@@ -59,8 +59,9 @@ two ways:
   visitor typed, and a look-alike domain they own would "confirm" itself.
   Take it from the venue's own source, the site we already scrape (`SELECT
   key, display_name, domain FROM events.sources WHERE display_name ILIKE
-  '%<venue>%';`, its `domain` without a leading `www.`), and go on this way
-  only if the request's `domain` is that same domain; if the venue has no
+  '%<venue>%';`, the registrable domain of its `domain`: drop any subdomain,
+  e.g. `wellcomecollection.org` for `api.wellcomecollection.org`), and go on
+  this way only if the request's `domain` is that same domain; if the venue has no
   source of its own (it only appears through e.g. Ticketmaster), or the
   domains differ, use the next way instead. If the request gave a reply
   email at that domain, write to it and wait for the answer (a reply proves
