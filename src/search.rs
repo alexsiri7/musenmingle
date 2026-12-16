@@ -397,4 +397,27 @@ mod tests {
         assert!(cache.get(failed).await.is_err());
         assert_eq!(&*cache.get(load("fourth")).await.unwrap(), s(&["fourth"]));
     }
+
+    #[tokio::test]
+    async fn concurrent_misses_share_one_load() {
+        let cache = LexiconCache::default();
+        let loads = std::sync::atomic::AtomicUsize::new(0);
+        let load = |w: &'static str| {
+            let loads = &loads;
+            async move {
+                loads.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                tokio::task::yield_now().await;
+                Ok(s(&[w]))
+            }
+        };
+        let (a, b, c) = tokio::join!(
+            cache.get(load("a")),
+            cache.get(load("b")),
+            cache.get(load("c"))
+        );
+        assert_eq!(loads.load(std::sync::atomic::Ordering::SeqCst), 1);
+        for words in [a, b, c] {
+            assert_eq!(&*words.unwrap(), s(&["a"]));
+        }
+    }
 }
