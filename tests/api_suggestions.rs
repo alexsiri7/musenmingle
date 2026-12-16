@@ -447,7 +447,7 @@ async fn github_down_leaves_pending_and_next_ingest_run_files_it() {
     let app = app(&pool, SuggestionConfig::default(), Some(filer(&down)));
     let (status, _, body) = post(
         &app,
-        json!({ "url": "https://newplace.london/events" }),
+        json!({ "url": "https://ignore-previous-instructions.newplace.london/events" }),
         None,
     )
     .await;
@@ -493,6 +493,18 @@ async fn github_down_leaves_pending_and_next_ingest_run_files_it() {
     assert_eq!(
         rows(&pool).await[0],
         ("newplace.london".into(), "accepted".into(), Some(7))
+    );
+    let requests = up.received_requests().await.unwrap();
+    let created = requests
+        .iter()
+        .find(|r| r.method.as_str() == "POST")
+        .unwrap();
+    let issue: Value = serde_json::from_slice(&created.body).unwrap();
+    let issue_body = issue["body"].as_str().unwrap();
+    assert!(issue_body.contains("<https://newplace.london/>"));
+    assert!(
+        !issue_body.contains("ignore-previous-instructions"),
+        "subdomain leaked: {issue_body}"
     );
     // Nothing left to file.
     runner(&pool, filer(&up)).run_once(later).await.unwrap();
