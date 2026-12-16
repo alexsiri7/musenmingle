@@ -6,7 +6,9 @@ linked from `/about`, the footer and the "Sites we couldn't use" note on
 needed. Each request:
 
 - is stored in `events.contact_requests` (type, URL, registrable domain,
-  details, optional reply email, salted IP hash, status, issue number);
+  details, optional reply email, salted IP hash, status, issue number) and
+  deleted 90 days after it arrived (`repo::FORM_DATA_RETENTION_DAYS`, by
+  every ingest tick);
 - arrives as a GitHub issue labelled **`venue-request`**, titled
   "Venue request: <domain> (<type>)", filed by the API with the server-side
   `GITHUB_TOKEN`. The issue carries only the row id ("contact request
@@ -36,7 +38,9 @@ The About page promises that we act on every request and **remove a venue's
 listings within 7 days of confirming the request comes from the venue** (see
 "Confirm it's the venue" below), so the owner checks the `venue-request`
 label at least **weekly**. Reply (if an email was given) from your own mail client,
-then note it on the issue.
+then note it on the issue. The About page also promises the request is
+deleted 90 days after it reaches us, so copy anything you still need for a
+reply before then.
 
 (`.github/ISSUE_TEMPLATE/venue-request.md` stays for internal use; it is not
 linked from public pages because the repository is private.)

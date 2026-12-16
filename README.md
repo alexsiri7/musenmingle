@@ -406,8 +406,9 @@ cron ─────▶ |  musenmingle-ingest   |        |       musenmingle-api
   on `events.sources` and retried next tick). Every tick it then applies the
   content policy to stored rows, runs the thumbnailer, keeps AI fields in
   step with the stored facts, runs the [AI enrichment](#ai-enrichment)
-  pass (when `REQUESTY_API_KEY` is set), and finally files issues for site
-  suggestions the API left `pending`.
+  pass (when `REQUESTY_API_KEY` is set), files issues for site suggestions
+  and contact requests the API left pending, and finally purges form data
+  past its 90-day retention (`repo::purge_form_submissions`).
 - **Content policy** (see [Content policy](#content-policy)): per-source
   `display_name`, `store_description`, `store_image` and `policy_note` on
   `events.sources`; description excerpts; self-hosted, credited thumbnails
@@ -435,7 +436,8 @@ cron ─────▶ |  musenmingle-ingest   |        |       musenmingle-api
   `already_suggested`). New domains get 201 `accepted` and one GitHub issue
   labelled `new-scraper` from `.github/ISSUE_TEMPLATE/new-scraper.md`
   (only the registrable domain and the row id; the note and full URL
-  stay in the database); if
+  stay in the database; both the note and the submitter's IP hash are
+  cleared after 90 days, while the row stays for the domain dedupe); if
   GitHub fails the row stays `pending` and the next ingest run files it
   (adopting an open issue with the same title). Invalid input gets 400
   `invalid`. Each client IP (stored only as an HMAC-SHA256 keyed by
@@ -480,7 +482,8 @@ cron ─────▶ |  musenmingle-ingest   |        |       musenmingle-api
   when crawler or content-policy behaviour changes. Venues use the `/contact`
   form (`src/contact.rs`): requests are stored in `events.contact_requests`
   and filed as `venue-request` GitHub issues with the server's token (the
-  optional reply email stays in the database), with a honeypot, a signed
+  optional reply email stays in the database; rows are deleted after 90
+  days), with a honeypot, a signed
   minimum fill time, a per-IP rate limit and the forms' daily issue cap
   against spam; see
   [docs/venue-requests.md](docs/venue-requests.md). Public pages never link

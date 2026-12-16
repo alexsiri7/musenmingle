@@ -1383,6 +1383,13 @@ async fn about_page_states_our_approach_with_all_anchors() {
     ] {
         assert!(p.body.contains(text), "missing {text:?}");
     }
+    let days = musenmingle::repo::FORM_DATA_RETENTION_DAYS;
+    for text in [
+        format!("We delete your note and the IP hash {days} days after you send them."),
+        format!("email address included, {days} days after it reaches us."),
+    ] {
+        assert!(p.body.contains(&text), "missing {text:?}");
+    }
     // No cookies are set, here or on the home page.
     assert!(p.headers.get(header::SET_COOKIE).is_none());
     // Header and footer link to it on every page.
