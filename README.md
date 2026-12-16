@@ -824,7 +824,7 @@ Both binaries apply pending migrations on start (sqlx takes a migration lock).
 | `SUGGESTION_RATE_PER_HOUR` | api | `5` | Stored suggestions per client IP per hour |
 | `SUGGESTION_RATE_PER_DAY` | api | `20` | Stored suggestions per client IP per day |
 | `FORM_ISSUES_PER_DAY` | both | `20` | GitHub issues/comments the site's forms may file per London day (site suggestions at most half, rounded down; the rest is kept for contact requests); the rest wait as pending and the owner gets one ntfy digest per day |
-| `TRUSTED_PROXY_COUNT` | api | `0` | Proxies whose `X-Forwarded-For` entries are trusted (Railway: `1`) |
+| `TRUSTED_PROXY_COUNT` | api | `0` | Proxies whose `X-Forwarded-For` entries are trusted (Railway: `1`; at `0` every visitor behind the proxy shares one rate-limit bucket). Logged at startup as `trusted_proxies` |
 | `PORT` | api | `8080` | HTTP port |
 | `CANONICAL_HOST` | api | unset → no redirect | Host that requests to `LEGACY_HOSTS` are redirected to (301 for GET/HEAD, 308 otherwise; path and query kept; `/healthz` never redirects) |
 | `LEGACY_HOSTS` | api | `thaleia.interstellarai.net` | Comma-separated old host names that redirect to `CANONICAL_HOST` |
