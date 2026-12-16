@@ -61,7 +61,7 @@ use serde_json::{Value, json};
 use url::Url;
 
 use super::{SkipReason, Source, SourceError};
-use crate::fetch::FetchContext;
+use crate::fetch::{FetchContext, MAX_BODY_BYTES};
 use crate::model::{Category, NewEvent, Price, RawEvent};
 use crate::normalise::{clean_description, clean_text, dedupe_key, london_to_utc};
 
@@ -184,19 +184,14 @@ impl Artlogic {
         url: &Url,
         what: &str,
     ) -> Result<(Url, String), SourceError> {
-        let resp = ctx.get(url).await?;
-        let landed = resp.url().clone();
-        let html = resp
-            .text()
-            .await
-            .map_err(|e| SourceError::Parse(format!("reading {what}: {}", e.without_url())))?;
-        if landed.host_str() != Some(self.host()) {
+        let page = ctx.get_bytes_limited(url, MAX_BODY_BYTES).await?;
+        if page.url.host_str() != Some(self.host()) {
             return Err(SourceError::Parse(format!(
                 "{what} redirected off-site to {}",
-                landed.host_str().unwrap_or("?")
+                page.url.host_str().unwrap_or("?")
             )));
         }
-        Ok((landed, html))
+        Ok((page.url, String::from_utf8_lossy(&page.bytes).into_owned()))
     }
 
     async fn fetch_listing(
