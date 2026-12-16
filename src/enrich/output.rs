@@ -316,23 +316,15 @@ fn status_claim(text: &str, haystack: &str) -> Option<&'static str> {
         })
 }
 
-/// Capitalised words (3+ characters) that don't start the text or a
-/// sentence: the names a note mentions, normalised.
+/// Capitalised words (3+ characters), normalised: the names a note may
+/// mention. Sentence-initial words count too, so a name cannot hide at the
+/// start of a sentence; an ordinary word there is usually in the event's own
+/// input, and one that isn't only costs a retry.
 fn name_words(text: &str) -> Vec<String> {
-    let mut names = Vec::new();
-    let mut sentence_start = true;
-    for token in text.split_whitespace() {
-        if !sentence_start {
-            names.extend(
-                words(token)
-                    .filter(|w| w.chars().count() >= 3 && w.starts_with(char::is_uppercase))
-                    .map(normalise_for_match),
-            );
-        }
-        let end = token.trim_end_matches(['"', '\'', ')', '\u{2019}', '\u{201d}']);
-        sentence_start = end.ends_with(['.', '!', '?']);
-    }
-    names
+    words(text)
+        .filter(|w| w.chars().count() >= 3 && w.starts_with(char::is_uppercase))
+        .map(normalise_for_match)
+        .collect()
 }
 
 fn check_text(name: &str, text: &str, max_chars: usize, haystack: &str) -> Result<(), String> {
@@ -787,6 +779,17 @@ mod tests {
         let out = parse_batch(&content, &ids, &texts);
         assert_eq!(out.failed.iter().map(|(i, _)| *i).collect::<Vec<_>>(), [0]);
 
+        // Nor at the start of the note or of a sentence.
+        for note in [
+            "Hoxton has a better show than these vessels.",
+            "Coiled vessels. Hoxton has a better show.",
+        ] {
+            let steered = with("whats_cool", json!(note));
+            let content = json!({ "results": [steered, neighbour] }).to_string();
+            let out = parse_batch(&content, &ids, &texts);
+            assert_eq!(out.failed.iter().map(|(i, _)| *i).collect::<Vec<_>>(), [0]);
+        }
+
         // A note naming only its own input's words passes beside the neighbour.
         let content = json!({ "results": [good(), neighbour] }).to_string();
         let out = parse_batch(&content, &ids, &texts);
@@ -794,10 +797,10 @@ mod tests {
     }
 
     #[test]
-    fn name_words_skip_sentence_starts() {
+    fn name_words_include_sentence_starts() {
         assert_eq!(
             name_words("Vessels by Odundo. Evil things: Hoxton (\"Kenyan-born\")"),
-            ["odundo", "hoxton", "kenyan"]
+            ["vessels", "odundo", "evil", "hoxton", "kenyan"]
         );
     }
 
