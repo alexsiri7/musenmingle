@@ -113,6 +113,64 @@ fn qa_2026_09_29_page_values() {
     insta::assert_json_snapshot!("serpentine_qa_2026_09_29", compact);
 }
 
+/// Issue #491: the scraper check of 2026-12-15 found Gozo Yoshimasu stored
+/// without an end, although the page says "24 September 2027 - January
+/// 2028": its JSON-LD `endDate` is `2027-01-31`, before the start. The site
+/// answers 403 to our network, so the pages are the Internet Archive's raw
+/// captures (listing 2026-11-29, detail 2026-10-20); expected values are the
+/// page's.
+#[test]
+fn qa_2026_12_15_page_values() {
+    const SLUG: &str = "serpentine-x-the-flag-foundation-prize-gozo-yoshimasu";
+    let p = format!("/whats-on/{SLUG}/");
+    let listing = parse_listing(&fixture(&format!("{DIR}/qa-2026-12-15.html")));
+    assert!(listing.contains(&p), "{p} not listed");
+
+    let s = Serpentine::new("https://www.serpentinegalleries.org".parse().unwrap());
+    let html = fixture(&format!("{DIR}/qa-2026-12-15-2.html"));
+    let raw = parse_detail(&html, &p).expect("event page");
+    let e = s.normalise(&raw).expect("normalise").expect("in scope");
+
+    assert!(e.all_day);
+    assert_eq!(london_date(e.starts_at).to_string(), "2027-09-24");
+    let end = e.ends_at.expect("an end date");
+    assert!(is_london_midnight(end));
+    assert_eq!(london_date(end).to_string(), "2028-01-31");
+    assert_eq!(e.category, Category::Exhibition);
+    insta::assert_json_snapshot!(
+        "serpentine_qa_2026_12_15",
+        serde_json::json!({
+            "title": e.title,
+            "venue_name": e.venue_name,
+            "starts_at": e.starts_at,
+            "ends_at": e.ends_at,
+            "all_day": e.all_day,
+            "category": e.category,
+        })
+    );
+}
+
+#[test]
+fn a_timed_run_with_a_bad_end_lasts_through_the_pages_last_day() {
+    let event = normalise_payload(&serde_json::json!({
+        "jsonld": {
+            "name": "X",
+            "startDate": "2026-09-23T10:00:00+00:00",
+            "endDate": "2026-01-31T18:00:00+00:00",
+            "location": {"name": "Serpentine South Gallery"},
+        },
+        "price_text": null,
+        "dates_text": "23 September 2026 - 31 January 2027",
+    }))
+    .unwrap()
+    .unwrap();
+    assert!(!event.all_day);
+    assert_eq!(
+        event.ends_at.map(|e| e.to_rfc3339()).as_deref(),
+        Some("2027-02-01T00:00:00+00:00")
+    );
+}
+
 #[test]
 fn date_only_start_is_all_day_even_with_a_closing_time_end() {
     let event = |start: &str, end: &str| {
