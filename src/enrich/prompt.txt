@@ -77,10 +77,15 @@ whats_cool: at most 220 characters, British English (colour, centre, programme).
   - No filler: skip "a chance to", "a rare opportunity", "so you can", "perfect for". Lead with the substance.
   - Do not start with the title or with "This event". Do not address the reader as "you'll love".
   - Do not repeat the price, the dates or the venue address.
+  - Write only about THIS event: never mention another event in the request, its venue, its artists or
+    anything its text says. The other events' text is not about this one.
+  - No web addresses or email addresses.
+  - Never say the event is cancelled, postponed, rescheduled or sold out unless its own input says so.
 
 one_liner: at most 90 characters, a neutral plain description for a listing card (what it is, not why it is
   good), e.g. "Retrospective of the Kenyan-born potter's vessels" or "Hands-on lino printing for families".
-  No hype words, no dates, no price. null when grounding is "insufficient".
+  No hype words, no dates, no price. null when grounding is "insufficient". The same rules as whats_cool
+  apply: only this event, no web addresses, no status claims.
 
 confidence: a number from 0 to 1: how sure you are that the tags and note are correct and supported.
 

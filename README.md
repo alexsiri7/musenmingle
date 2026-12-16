@@ -602,7 +602,10 @@ Expect about 2–3× the input tokens per event; the caps below still apply.
   `is_opening` + `opening_evidence` (verbatim), `grounding`
   (`listing` / `listing_plus_general_knowledge` / `insufficient`),
   `whats_cool` (≤ 220 characters, British English, no hype words; null when
-  insufficient), `one_liner` (≤ 90) and `confidence`. The answer is requested
+  insufficient), `one_liner` (≤ 90), both free of web addresses, of
+  cancelled/postponed/sold-out claims the event's own input doesn't make, and
+  of names that appear only in another event of the same request (a listing
+  cannot steer another event's note), and `confidence`. The answer is requested
   as JSON (`ENRICH_OUTPUT_MODE`, default `json_object` with low reasoning:
   strict `json_schema` returned degenerate placeholders from Opus 5.5 in 4 of
   10 test calls) and validated strictly in Rust; invalid results are retried
