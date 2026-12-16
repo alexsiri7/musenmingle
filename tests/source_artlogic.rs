@@ -8,12 +8,12 @@ use std::time::Duration;
 
 use common::fixture;
 use musenmingle::config::RateLimitConfig;
-use musenmingle::fetch::{FetchContext, RateLimiter, RobotsPolicy};
+use musenmingle::fetch::{FetchContext, FetchError, MAX_BODY_BYTES, RateLimiter, RobotsPolicy};
 use musenmingle::model::RawEvent;
-use musenmingle::sources::Source;
 use musenmingle::sources::artlogic::{
     Artlogic, ArtlogicConfig, Card, parse_listing, parse_show_places, parse_single_show,
 };
+use musenmingle::sources::{Source, SourceError};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use url::Url;
@@ -555,6 +555,29 @@ async fn every_listing_failing_fails_the_run() {
     assert!(
         ctx.take_errors().is_empty(),
         "counted once, as the run's failure"
+    );
+}
+
+/// #501: a page over the body cap is refused, not read whole.
+#[tokio::test]
+async fn a_listing_over_the_body_cap_is_refused() {
+    let server = MockServer::start().await;
+    mount_open_robots(&server).await;
+    let oversized = vec![b' '; MAX_BODY_BYTES + 1];
+    mount_page(
+        &server,
+        "/exhibitions/",
+        ResponseTemplate::new(200).set_body_bytes(oversized),
+        1,
+    )
+    .await;
+    let err = gallery(&server, json!({"venue": {"name": "G"}}))
+        .fetch(&ctx())
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(err, SourceError::Fetch(FetchError::TooLarge { .. })),
+        "{err}"
     );
 }
 

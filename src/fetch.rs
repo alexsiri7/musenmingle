@@ -82,6 +82,8 @@ pub enum FetchError {
 /// A body fetched by [`FetchContext::get_bytes_limited`].
 #[derive(Debug, Clone)]
 pub struct FetchedBytes {
+    /// The URL the request landed on, after redirects.
+    pub url: Url,
     pub status: StatusCode,
     pub bytes: Vec<u8>,
     pub content_type: Option<String>,
@@ -103,6 +105,9 @@ pub struct CapturedPage {
 pub const MAX_REDIRECTS: usize = 3;
 /// The largest text or JSON body [`FetchContext`] reads.
 pub const MAX_BODY_BYTES: usize = 10 * 1024 * 1024;
+/// The most of a robots.txt read; RFC 9309 asks crawlers to parse at
+/// least 500 KiB.
+const MAX_ROBOTS_BYTES: usize = 512 * 1024;
 
 /// The [`netguard::Blocked`] reason anywhere in a request error's chain.
 fn blocked_reason(e: &reqwest::Error) -> Option<String> {
@@ -132,6 +137,26 @@ async fn body_prefix(resp: &mut reqwest::Response) -> Vec<u8> {
         }
     }
     body
+}
+
+/// A robots.txt body, cut back to whole lines within [`MAX_ROBOTS_BYTES`]
+/// when longer (a cut `Allow` line would allow more). A read error leaves
+/// it empty, as if unread.
+async fn robots_body(resp: &mut reqwest::Response) -> Vec<u8> {
+    let mut body = Vec::new();
+    loop {
+        match resp.chunk().await {
+            Ok(Some(chunk)) => body.extend_from_slice(&chunk),
+            Ok(None) => return body,
+            Err(_) => return Vec::new(),
+        }
+        if body.len() > MAX_ROBOTS_BYTES {
+            body.truncate(MAX_ROBOTS_BYTES);
+            let whole_lines = body.iter().rposition(|&b| b == b'\n').map_or(0, |i| i + 1);
+            body.truncate(whole_lines);
+            return body;
+        }
+    }
 }
 
 /// Query parameters whose values may be credentials, by name fragment
@@ -443,9 +468,9 @@ impl FetchContext {
             .map_err(|_| FetchError::InvalidUrl(origin.clone()))?;
         let slot = self.limiter.acquire(&host, None).await;
         let policy = match self.client.get(robots_url.clone()).send().await {
-            Ok(resp) => {
+            Ok(mut resp) => {
                 let status = resp.status();
-                let body = resp.bytes().await.unwrap_or_default();
+                let body = robots_body(&mut resp).await;
                 RobotsPolicy::from_response(status, &body)
             }
             Err(e) => {
@@ -465,7 +490,7 @@ impl FetchContext {
     /// GET `url` after the address, robots.txt and rate-limit checks.
     /// Non-2xx statuses are errors; so is a 202 (a possible anti-bot
     /// challenge). Failed responses are logged with the start of their body.
-    pub async fn get(&self, url: &Url) -> Result<reqwest::Response, FetchError> {
+    async fn get(&self, url: &Url) -> Result<reqwest::Response, FetchError> {
         netguard::check_url(url, self.allow_loopback).map_err(|e| FetchError::Blocked {
             reason: e.to_string(),
             url: redact(url),
@@ -522,10 +547,9 @@ impl FetchContext {
         Ok(body)
     }
 
-    /// GET a binary body (e.g. an image for the thumbnailer), refusing
-    /// bodies over `limit` bytes: by `Content-Length` before reading, and
-    /// while streaming otherwise. Same robots.txt / rate-limit rules as
-    /// [`FetchContext::get`].
+    /// GET a body (e.g. an image for the thumbnailer), refusing bodies
+    /// over `limit` bytes: by `Content-Length` before reading, and while
+    /// streaming otherwise. Same checks and status errors as every fetch.
     pub async fn get_bytes_limited(
         &self,
         url: &Url,
@@ -542,6 +566,7 @@ impl FetchContext {
         {
             return Err(too_large());
         }
+        let landed = resp.url().clone();
         let status = resp.status();
         let content_type = header_str(&resp, reqwest::header::CONTENT_TYPE);
         let etag = header_str(&resp, reqwest::header::ETAG);
@@ -557,6 +582,7 @@ impl FetchContext {
             bytes.extend_from_slice(&chunk);
         }
         Ok(FetchedBytes {
+            url: landed,
             status,
             bytes,
             content_type,
@@ -824,6 +850,24 @@ mod tests {
         assert!(matches!(text, FetchError::TooLarge { .. }), "{text}");
         let json = ctx.get_json::<serde_json::Value>(&url).await.unwrap_err();
         assert!(matches!(json, FetchError::TooLarge { .. }), "{json}");
+    }
+
+    /// #501: a robots.txt is read only to its cap, and a line the cap cuts
+    /// is dropped rather than read as a shorter (wider) rule.
+    #[tokio::test]
+    async fn robots_txt_is_read_to_its_cap_in_whole_lines() {
+        let head = "User-agent: *\nDisallow: /early\n";
+        let cut_at = "Allow: /";
+        let padding = MAX_ROBOTS_BYTES - head.len() - cut_at.len();
+        let body = format!(
+            "{head}{}\nAllow: /early\nDisallow: /late\n",
+            "#".repeat(padding - 1)
+        );
+        let server = serving(wiremock::ResponseTemplate::new(200).set_body_string(body)).await;
+        let ctx = FetchContext::new_allowing_loopback(RateLimitConfig::disabled()).unwrap();
+        let policy = ctx.robots_for(&u(&server.uri())).await.unwrap();
+        assert!(!policy.allowed(&u(&format!("{}/early", server.uri()))));
+        assert!(policy.allowed(&u(&format!("{}/late", server.uri()))));
     }
 
     async fn serving(template: wiremock::ResponseTemplate) -> wiremock::MockServer {
