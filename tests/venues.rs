@@ -132,6 +132,12 @@ async fn venues_are_created_deduped_linked_and_located() {
     .await;
     ingest(&pool, src, &event("f", "Clerkenwell", None, None)).await;
     ingest(&pool, src, &event("g", "-", None, None)).await;
+    ingest(
+        &pool,
+        src,
+        &event("i", "Soho Photography Quarter", None, None),
+    )
+    .await;
     // A seeded venue with coordinates and a venue_hours row (Camden Art Centre).
     ingest(&pool, src, &event("h", "Camden Art Centre", None, None)).await;
 
@@ -156,6 +162,7 @@ async fn venues_are_created_deduped_linked_and_located() {
             ("f".into(), None, false),
             ("g".into(), None, false),
             ("h".into(), Some("Camden Art Centre".into()), false),
+            ("i".into(), None, false),
         ]
     );
     assert_eq!(

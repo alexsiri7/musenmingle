@@ -47,10 +47,10 @@ expression: out
   {
     "date_text": "19 Jun 2026 - 01 Jun 2027",
     "event": {
-      "address": "16–18 Ramillies Street, London W1F 7LW",
+      "address": null,
       "all_day": true,
       "category": "exhibition",
-      "dedupe_key": "ninagawa-mika-captive-blooms|2026-06-19|photographers",
+      "dedupe_key": "ninagawa-mika-captive-blooms|2026-06-19|soho-photography-quarter",
       "description": "Discover large-scale works by NINAGAWA Mika in a free outdoor exhibition in Soho Photography Quarter",
       "ends_at": "2027-05-31T23:00:00Z",
       "image_url": "https://thephotographersgallery.org.uk/sites/default/files/styles/teaser_thumb/public/images/banner%20image%20for%20website%20SPQ%20kat%20elliott%29_0.jpg.webp?itok=09rd-Mg8",
@@ -68,7 +68,7 @@ expression: out
       ],
       "title": "NINAGAWA Mika: Captive Blooms",
       "url": "https://thephotographersgallery.org.uk/whats-on/ninagawa-mika-captive-blooms",
-      "venue_name": "The Photographers' Gallery"
+      "venue_name": "Soho Photography Quarter"
     },
     "post_type": "Soho Photography Quarter",
     "source_event_id": "ninagawa-mika-captive-blooms"
