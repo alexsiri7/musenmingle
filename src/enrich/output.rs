@@ -586,6 +586,22 @@ mod tests {
     }
 
     #[test]
+    fn every_vocabulary_tag_has_a_human_label() {
+        for t in MEDIUM_TAGS
+            .iter()
+            .chain(FORMAT_TAGS)
+            .chain(GOOD_FOR)
+            .chain(VIBE_TAGS)
+        {
+            assert!(!label(t).contains('_'), "{t} needs a label");
+            assert!(!label(t).is_empty(), "{t} needs a label");
+        }
+        assert_eq!(label("deep_dive"), "a deep dive");
+        assert_eq!(label("painting"), "painting");
+        assert_eq!(label("not_a_tag"), "not_a_tag");
+    }
+
+    #[test]
     fn schema_lists_every_field_and_vocabulary() {
         let f = response_format();
         let item = &f["json_schema"]["schema"]["properties"]["results"]["items"];
