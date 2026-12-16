@@ -51,6 +51,8 @@ pub struct AppState {
     pub github_repo: Arc<str>,
     /// Home-page quick-pick counts, cached for 5 minutes.
     pub(crate) quick_picks: Arc<crate::web::QuickPickCache>,
+    /// The words search typos are corrected to, cached for 5 minutes.
+    pub(crate) lexicon: Arc<crate::search::LexiconCache>,
     /// The London map tiles (`/tiles/london.pmtiles`), when present.
     pub tiles: Option<Arc<crate::web::map::TileFile>>,
     /// Public-transport times (`/v1/transit`); `None` = walking only.
@@ -124,6 +126,7 @@ pub fn router_with(
             suggestions: Arc::new(suggestions),
             github_repo: settings.github_repo.into(),
             quick_picks: Arc::default(),
+            lexicon: Arc::default(),
             tiles,
             transit: transit.map(Arc::new),
         })
@@ -751,11 +754,12 @@ pub(crate) async fn event_counts(
 
 /// Correct typos in `query`'s search, if any (see [`crate::search`]).
 pub(crate) async fn resolve_search(
-    pool: &PgPool,
+    state: &AppState,
     query: &mut listing::EventQuery,
 ) -> sqlx::Result<()> {
     if let Some(search) = query.filter.search.take() {
-        query.filter.search = Some(crate::search::resolve(pool, search).await?);
+        query.filter.search =
+            Some(crate::search::resolve(&state.pool, &state.lexicon, search).await?);
     }
     Ok(())
 }
@@ -766,7 +770,7 @@ async fn list_events(
 ) -> Result<Json<Value>, ApiError> {
     let mut query =
         listing::parse_query(raw.as_deref().unwrap_or("")).map_err(ApiError::BadRequest)?;
-    resolve_search(&state.pool, &mut query).await?;
+    resolve_search(&state, &mut query).await?;
     let (events, next_cursor) = event_page(&state.pool, &query).await?;
     let counts = event_counts(&state.pool, &query).await?;
     let mut body = json!({
