@@ -130,4 +130,13 @@ mod tests {
         assert_eq!(suggestion_limit(20), 10);
         assert_eq!(suggestion_limit(21), 10);
     }
+
+    #[test]
+    fn digest_does_not_claim_the_cap_is_used_up_when_only_suggestions_wait() {
+        let body = digest_body(1, 0, 20);
+        assert!(!body.contains("used"), "{body}");
+        assert!(!body.contains("reached"), "{body}");
+        assert!(body.contains("contact requests all of it"), "{body}");
+        assert!(body.contains("may use 10"), "{body}");
+    }
 }
