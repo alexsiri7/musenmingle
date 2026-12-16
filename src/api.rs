@@ -26,6 +26,7 @@ use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;
+use sqlx::postgres::PgPoolOptions;
 use tower::ServiceBuilder;
 use tower::limit::GlobalConcurrencyLimitLayer;
 use tower_http::cors::{AllowOrigin, CorsLayer};
@@ -43,6 +44,9 @@ use crate::suggestions::{Outcome, Suggestions};
 #[derive(Clone)]
 pub struct AppState {
     pub pool: PgPool,
+    /// `/healthz`'s own connection, so its check never queues behind the
+    /// site's requests for [`AppState::pool`].
+    health_pool: PgPool,
     pub suggestions: Arc<Suggestions>,
     pub github_repo: Arc<str>,
     /// Home-page quick-pick counts, cached for 5 minutes.
@@ -106,13 +110,16 @@ pub fn router_with(
                 .map(crate::web::map::tile_routes)
                 .unwrap_or_default(),
         );
-    // `/healthz` stays outside the bounds so that load the service is
-    // shedding does not also fail its health check.
+    // `/healthz` stays outside the bounds and off the site's pool, so that
+    // load the service is shedding does not also fail its health check.
     bounded(site, REQUEST_TIMEOUT, MAX_IN_FLIGHT)
         .route("/healthz", get(healthz))
         .layer(cors)
         .layer(axum::middleware::map_response(security_headers))
         .with_state(AppState {
+            health_pool: PgPoolOptions::new()
+                .max_connections(1)
+                .connect_lazy_with((*pool.connect_options()).clone()),
             pool,
             suggestions: Arc::new(suggestions),
             github_repo: settings.github_repo.into(),
@@ -128,7 +135,8 @@ pub fn router_with(
 /// work is also bounded by `db::API_STATEMENT_TIMEOUT`.
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 /// Requests handled at once across the whole site; more are answered 503
-/// at once instead of queueing for the database pool.
+/// at once instead of queueing. Far above the pool's size, because static
+/// files, thumbnails and tiles never touch the database.
 const MAX_IN_FLIGHT: usize = 256;
 
 fn bounded<S: Clone + Send + Sync + 'static>(
@@ -182,7 +190,7 @@ async fn security_headers(mut resp: Response) -> Response {
 async fn healthz(State(state): State<AppState>) -> (StatusCode, Json<Value>) {
     let db = tokio::time::timeout(
         Duration::from_secs(3),
-        sqlx::query_scalar::<_, i32>("SELECT 1").fetch_one(&state.pool),
+        sqlx::query_scalar::<_, i32>("SELECT 1").fetch_one(&state.health_pool),
     )
     .await;
     match db {

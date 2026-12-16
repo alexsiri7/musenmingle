@@ -618,7 +618,8 @@ Saved page exports them as a one-off `.ics` file instead.
 ## `GET /healthz`
 
 `200 {"status": "ok", "db": "ok", "version": "..."}` when the database
-answers, `503` with `"status": "unavailable"` otherwise.
+answers, `503` with `"status": "unavailable"` otherwise. It checks on its
+own connection, so it still answers while busy requests hold the rest.
 
 ## `POST /v1/suggestions`
 
