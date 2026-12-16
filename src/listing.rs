@@ -29,6 +29,8 @@ pub fn walk_radius_km(minutes: u32) -> f64 {
 }
 /// Most ids one `ids=` filter may name.
 pub const MAX_IDS: usize = 100;
+/// Most `source=` values one query may carry (security audit SEC-002).
+pub const MAX_SOURCES: usize = 20;
 
 /// `within_hours=` default and bounds for `at=now`.
 pub const DEFAULT_WITHIN_HOURS: i64 = 3;
@@ -668,6 +670,9 @@ pub fn parse_query_at(raw: &str, now: DateTime<Utc>) -> Result<EventQuery, Strin
                     return Err(format!("invalid source {value:?}"));
                 }
                 if !filter.sources.iter().any(|s| *s == value) {
+                    if filter.sources.len() >= MAX_SOURCES {
+                        return Err(format!("source may name at most {MAX_SOURCES} sources"));
+                    }
                     filter.sources.push(value.into_owned());
                 }
             }
@@ -965,6 +970,22 @@ mod tests {
     fn sources_repeat_and_dedupe() {
         let q = parse_query("source=barbican&source=design-museum&source=barbican").unwrap();
         assert_eq!(q.filter.sources, ["barbican", "design-museum"]);
+    }
+
+    #[test]
+    fn sources_are_capped() {
+        let raw = (0..MAX_SOURCES)
+            .map(|i| format!("source=s{i}"))
+            .collect::<Vec<_>>()
+            .join("&");
+        let q = parse_query(&raw).unwrap();
+        assert_eq!(q.filter.sources.len(), MAX_SOURCES);
+
+        let raw = (0..=MAX_SOURCES)
+            .map(|i| format!("source=s{i}"))
+            .collect::<Vec<_>>()
+            .join("&");
+        assert!(parse_query(&raw).is_err());
     }
 
     #[test]
