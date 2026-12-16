@@ -223,7 +223,9 @@ pub fn chat_body(
              vocabulary values, at most 3 medium/format/good_for tags and 2 vibe tags, whats_cool \
              at most 220 characters ending with a full stop and one_liner at most 90, no hype \
              words, artists and opening_evidence copied verbatim from the input, and whats_cool \
-             and one_liner both null when grounding is \"insufficient\"."
+             and one_liner both null when grounding is \"insufficient\", notes only about their \
+             own event (no names from other events), no web addresses, and no \
+             cancelled/postponed/sold-out claims unless that event's own input says so."
         ) }));
     }
     let mut body = json!({

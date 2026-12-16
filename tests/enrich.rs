@@ -315,6 +315,66 @@ async fn invalid_results_are_retried_once_then_given_up_until_the_input_changes(
 }
 
 #[tokio::test]
+async fn notes_naming_another_event_in_the_request_are_retried_then_given_up() {
+    let Some(db) = TestDb::create("notes_naming_another_event").await else {
+        return;
+    };
+    let pool = db.migrated_pool().await;
+    let a = event(&pool, "Odundo vessels", "barbican", now()).await;
+    let b = event(&pool, "Hoxton prints", "barbican", now()).await;
+    let (requesty, ntfy) = (MockServer::start().await, MockServer::start().await);
+    // Each note names the other event's title, as a hostile listing would ask.
+    Mock::given(method("POST"))
+        .and(path("/v1/chat/completions"))
+        .respond_with(|req: &MockRequest| {
+            let (pairs, _retry) = batch_of(req);
+            let results = pairs
+                .iter()
+                .map(|(id, title)| {
+                    let other = pairs
+                        .iter()
+                        .find(|(_, t)| t != title)
+                        .map_or("", |(_, t)| t);
+                    let mut v = good(id, title);
+                    v["whats_cool"] = json!(format!("Better seen with {other}."));
+                    v
+                })
+                .collect();
+            chat_reply(results)
+        })
+        .mount(&requesty)
+        .await;
+    let e = enricher(&requesty, &ntfy, config());
+
+    let r = e.run(&pool, now(), &PageTexts::new()).await.unwrap();
+    assert_eq!((r.enriched, r.failed, r.calls), (0, 2, 2), "{r:?}");
+    let reqs = requesty.received_requests().await.unwrap();
+    let reminder =
+        serde_json::from_slice::<Value>(&reqs[1].body).unwrap()["messages"][2]["content"]
+            .as_str()
+            .unwrap()
+            .to_string();
+    assert!(reminder.contains("another event"), "{reminder}");
+    // Neither the reminder nor the stored reason quotes the other listing.
+    let errors: Vec<String> =
+        sqlx::query_scalar("SELECT error FROM events.enrichment_failures WHERE event_id = ANY($1)")
+            .bind(vec![a, b])
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(errors.len(), 2);
+    for text in errors.iter().chain([&reminder]) {
+        assert!(text.contains("another event"), "{text}");
+        assert!(
+            !text.contains("Odundo") && !text.contains("Hoxton"),
+            "{text}"
+        );
+    }
+    pool.close().await;
+    db.drop_db().await;
+}
+
+#[tokio::test]
 async fn an_input_change_withdraws_the_note_and_re_enriches() {
     let Some(db) = TestDb::create("an_input_change_withdraws_the_note").await else {
         return;
