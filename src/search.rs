@@ -18,8 +18,15 @@
 //! upcoming event is replaced by the nearest word (Damerau–Levenshtein, at
 //! most 1 edit for 4–5 letters, 2 for longer words) from the titles and
 //! venue names of upcoming events, and the corrected query is ORed in.
+//! That word list is cached for [`LEXICON_TTL`] ([`LexiconCache`]), and the
+//! search for the nearest word runs on a blocking thread.
 
 use std::collections::HashSet;
+use std::future::Future;
+use std::sync::Arc;
+use std::time::Duration;
+
+use tokio::time::Instant;
 
 use sqlx::PgPool;
 
@@ -207,9 +214,41 @@ pub fn correct(
     changed.then_some(out)
 }
 
+/// How long the correction word list is reused before it is read again.
+/// Well under the ingest cadence (15 minutes), like the quick-pick counts.
+pub const LEXICON_TTL: Duration = Duration::from_secs(300);
+
+/// The last correction word list and when it was read (one per router:
+/// tests run several databases in one process).
+#[derive(Default)]
+pub struct LexiconCache(tokio::sync::Mutex<Option<(Instant, Arc<[String]>)>>);
+
+impl LexiconCache {
+    /// The cached word list when it is younger than [`LEXICON_TTL`], else
+    /// the one `load` reads. Concurrent misses wait for a single `load`.
+    pub async fn get<F>(&self, load: F) -> sqlx::Result<Arc<[String]>>
+    where
+        F: Future<Output = sqlx::Result<Vec<String>>>,
+    {
+        let mut cached = self.0.lock().await;
+        if let Some((at, words)) = cached.as_ref() {
+            if at.elapsed() < LEXICON_TTL {
+                return Ok(words.clone());
+            }
+        }
+        let words: Arc<[String]> = load.await?.into();
+        *cached = Some((Instant::now(), words.clone()));
+        Ok(words)
+    }
+}
+
 /// Correct typos in `search` against the upcoming events in the database
 /// (see the module docs). Queries with web-search syntax are left alone.
-pub async fn resolve(pool: &PgPool, search: Search) -> sqlx::Result<Search> {
+pub async fn resolve(
+    pool: &PgPool,
+    lexicon: &LexiconCache,
+    search: Search,
+) -> sqlx::Result<Search> {
     if has_operators(&search.text) {
         return Ok(search);
     }
@@ -229,8 +268,12 @@ pub async fn resolve(pool: &PgPool, search: Search) -> sqlx::Result<Search> {
     if unmatched.is_empty() {
         return Ok(search);
     }
-    let lexicon = crate::repo::search_lexicon(pool).await?;
-    Ok(match correct(&words, &unmatched, &lexicon) {
+    let lexicon = lexicon.get(crate::repo::search_lexicon(pool)).await?;
+    let corrected = tokio::task::spawn_blocking(move || correct(&words, &unmatched, &lexicon))
+        .await
+        .ok()
+        .flatten();
+    Ok(match corrected {
         Some(c) => search.with_correction(c),
         None => search,
     })
@@ -335,5 +378,23 @@ mod tests {
             Some("(whitechaple:*) | (whitechapel:*)")
         );
         assert_eq!(q.corrected.as_deref(), Some("whitechapel"));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn lexicon_is_reused_until_it_expires() {
+        let cache = LexiconCache::default();
+        let load = |w: &str| {
+            let words = s(&[w]);
+            async move { Ok(words) }
+        };
+        assert_eq!(&*cache.get(load("first")).await.unwrap(), s(&["first"]));
+        tokio::time::advance(Duration::from_secs(299)).await;
+        assert_eq!(&*cache.get(load("second")).await.unwrap(), s(&["first"]));
+        tokio::time::advance(Duration::from_secs(2)).await;
+        assert_eq!(&*cache.get(load("third")).await.unwrap(), s(&["third"]));
+        let failed = async { Err(sqlx::Error::RowNotFound) };
+        tokio::time::advance(Duration::from_secs(301)).await;
+        assert!(cache.get(failed).await.is_err());
+        assert_eq!(&*cache.get(load("fourth")).await.unwrap(), s(&["fourth"]));
     }
 }

@@ -2095,7 +2095,7 @@ async fn home_page(State(state): State<AppState>, RawQuery(raw): RawQuery) -> Re
     };
     let mut query = filters.api_query();
     if let Ok(q) = &mut query {
-        if let Err(e) = api::resolve_search(&state.pool, q).await {
+        if let Err(e) = api::resolve_search(&state, q).await {
             return internal_error(e);
         }
     }
