@@ -8,9 +8,11 @@ mod common;
 use common::fixture;
 use musenmingle::config::RateLimitConfig;
 use musenmingle::fetch::{FetchContext, RobotsPolicy};
-use musenmingle::model::RawEvent;
-use musenmingle::sources::Source;
-use musenmingle::sources::tec::{Tec, TecConfig, parse_api_page, parse_list_view};
+use musenmingle::model::{RawEvent, SourceKind};
+use musenmingle::repo::SourceRow;
+use musenmingle::sources::tec::{PLATFORM, Tec, TecConfig, parse_api_page, parse_list_view};
+use musenmingle::sources::{Source, own_venues};
+use musenmingle::venues::{Resolver, is_own_venue};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use url::Url;
@@ -22,6 +24,7 @@ const SEED: &str = "migrations/20260927400002_seed_tec_venues.sql";
 const CONFIG_UPDATES: &[&str] = &[
     "migrations/20261002000001_tec_bow_arts_categories.sql",
     "migrations/20261003000001_tec_slbi_categories.sql",
+    "migrations/20261216100001_tec_own_venues.sql",
 ];
 const API_PATH: &str = "/wp-json/tribe/events/v1/events";
 
@@ -190,6 +193,71 @@ fn bow_arts_jsonld_normalised() {
         "tec_bow_arts_jsonld_normalised",
         normalised("tec-bow-arts", &raws)
     );
+}
+
+/// Each venue's listings lead merges at the venues they name (#500): its
+/// row declares them (`sources::own_venues`), or they are its display name.
+/// Select Gallery's one listing is an art fair elsewhere.
+#[test]
+fn listed_venues_are_the_rows_own() {
+    let cases = [
+        (
+            "tec-housmans",
+            "Housmans Bookshop",
+            api_page("tec-housmans", 1),
+        ),
+        (
+            "tec-chats-palace",
+            "Chats Palace",
+            api_page("tec-chats-palace", 1),
+        ),
+        (
+            "tec-freud-museum",
+            "Freud Museum London",
+            api_page("tec-freud-museum", 1),
+        ),
+        (
+            "tec-cinema-museum",
+            "The Cinema Museum",
+            api_page("tec-cinema-museum", 1),
+        ),
+        ("tec-bow-arts", "Bow Arts", list_view("tec-bow-arts")),
+        (
+            "tec-slbi",
+            "South London Botanical Institute",
+            list_view("tec-slbi"),
+        ),
+    ];
+    let resolver = Resolver::new(std::iter::empty());
+    for (key, display_name, raws) in cases {
+        let (base, config) = seed_row(key);
+        let row = SourceRow {
+            id: 1,
+            key: key.into(),
+            kind: SourceKind::Scraper,
+            domain: Url::parse(&base).unwrap().host_str().unwrap().into(),
+            base_url: base,
+            interval_minutes: 1440,
+            enabled: true,
+            last_run_at: None,
+            platform: Some(PLATFORM.into()),
+            config: Some(config),
+            may_be_empty: false,
+            display_name: Some(display_name.into()),
+        };
+        let mut own = own_venues(&row);
+        own.extend(row.display_name);
+        let events: Vec<Value> = normalised(key, &raws)
+            .into_iter()
+            .map(|e| e["event"].clone())
+            .filter(|e| !e.is_null())
+            .collect();
+        assert!(!events.is_empty(), "{key}");
+        for e in events {
+            let venue = e["venue_name"].as_str();
+            assert!(is_own_venue(&resolver, &own, venue), "{key}: {venue:?}");
+        }
+    }
 }
 
 #[test]

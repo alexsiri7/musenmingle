@@ -257,9 +257,13 @@ pub fn own_venues(row: &SourceRow) -> Vec<String> {
                 })
                 .unwrap_or_default(),
             tec::PLATFORM => tec::TecConfig::from_json(row.config.as_ref())
-                .ok()
-                .and_then(|c| c.venue)
-                .map(|v| vec![v.name])
+                .map(|c| {
+                    c.venue
+                        .map(|v| v.name)
+                        .into_iter()
+                        .chain(c.own_venues)
+                        .collect()
+                })
                 .unwrap_or_default(),
             _ => Vec::new(),
         };
@@ -338,6 +342,7 @@ mod tests {
             platform: None,
             config: None,
             may_be_empty: false,
+            display_name: None,
         }
     }
 
@@ -432,6 +437,50 @@ mod tests {
             invalid_config(&artlogic_without_config),
             "config is not set"
         );
+    }
+
+    #[test]
+    fn platform_rows_own_the_venues_their_config_declares() {
+        let artlogic = SourceRow {
+            platform: Some(artlogic::PLATFORM.into()),
+            config: Some(serde_json::json!({
+                "venue": {"name": "Flowers Gallery"},
+                "locations": [
+                    {"match": "Cork Street"},
+                    {"match": "Kingsland", "name": "Flowers Kingsland Road"}
+                ]
+            })),
+            ..row("artlogic-x", "https://gallery.example/")
+        };
+        assert_eq!(
+            own_venues(&artlogic),
+            ["Flowers Gallery", "Flowers Kingsland Road"]
+        );
+
+        let tec = tec_row(
+            "tec-x",
+            serde_json::json!({
+                "venue": {"name": "Housmans Bookshop"},
+                "own_venues": ["Housmans Basement"]
+            }),
+        );
+        assert_eq!(own_venues(&tec), ["Housmans Bookshop", "Housmans Basement"]);
+        let several_sites = tec_row(
+            "tec-x",
+            serde_json::json!({"own_venues": ["Nunnery Gallery", "Lakeside Centre"]}),
+        );
+        assert_eq!(
+            own_venues(&several_sites),
+            ["Nunnery Gallery", "Lakeside Centre"]
+        );
+        assert!(own_venues(&tec_row("tec-x", serde_json::json!({}))).is_empty());
+
+        let luma = SourceRow {
+            platform: Some(luma::PLATFORM.into()),
+            config: Some(serde_json::json!({"venue": {"name": "Somewhere"}})),
+            ..row("luma-x", "https://lu.ma/")
+        };
+        assert!(own_venues(&luma).is_empty());
     }
 
     #[test]
