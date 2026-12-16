@@ -16,7 +16,7 @@ use musenmingle::api::ApiSettings;
 use musenmingle::config::SuggestionConfig;
 use musenmingle::contact;
 use musenmingle::github::{GitHubIssueFiler, IssueFiler};
-use musenmingle::suggestions::Suggestions;
+use musenmingle::suggestions::{IpHashTable, Suggestions, ip_hash};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tower::ServiceExt;
@@ -325,6 +325,20 @@ async fn invalid_input_rerenders_and_rate_limit_applies() {
     let (status, html) = post(&app, body("other", "site9.org", "hi", "", "")).await;
     assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{html}");
     assert_eq!(rows(&pool).await.len(), contact::PER_HOUR as usize);
+    let stored: Vec<String> =
+        sqlx::query_scalar("SELECT DISTINCT ip_hash FROM events.contact_requests")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    let client = [10, 0, 0, 7].into();
+    assert_eq!(
+        stored,
+        [ip_hash(client, SALT, IpHashTable::ContactRequests)]
+    );
+    assert_ne!(
+        stored[0],
+        ip_hash(client, SALT, IpHashTable::SiteSuggestions)
+    );
     pool.close().await;
     db.drop_db().await;
 }

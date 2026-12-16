@@ -152,6 +152,9 @@ impl SuggestionConfig {
             trusted_proxies: parse_env("TRUSTED_PROXY_COUNT", d.trusted_proxies)?,
             issues_per_day: parse_env("FORM_ISSUES_PER_DAY", d.issues_per_day)?,
         };
+        if let Some(salt) = &c.ip_salt {
+            check_ip_salt(salt)?;
+        }
         if c.per_hour == 0 || c.per_day == 0 || c.issues_per_day == 0 {
             bail!(
                 "SUGGESTION_RATE_PER_HOUR, SUGGESTION_RATE_PER_DAY and FORM_ISSUES_PER_DAY must be at least 1"
@@ -159,6 +162,33 @@ impl SuggestionConfig {
         }
         Ok(c)
     }
+}
+
+/// Shortest `SUGGESTION_IP_SALT` accepted: the salt keys the stored IP
+/// hashes, and IPv4 is small enough to brute-force under a guessable key.
+const MIN_IP_SALT_CHARS: usize = 16;
+
+/// Refuse a short or placeholder `SUGGESTION_IP_SALT`.
+fn check_ip_salt(salt: &str) -> Result<()> {
+    let folded: String = salt
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .collect::<String>()
+        .to_ascii_lowercase();
+    if ["changeme", "placeholder", "yoursalt"]
+        .iter()
+        .any(|p| folded.contains(p))
+    {
+        bail!(
+            "SUGGESTION_IP_SALT looks like a placeholder; set a random secret (e.g. `openssl rand -hex 32`)"
+        );
+    }
+    if salt.chars().count() < MIN_IP_SALT_CHARS {
+        bail!(
+            "SUGGESTION_IP_SALT must be at least {MIN_IP_SALT_CHARS} characters (e.g. `openssl rand -hex 32`)"
+        );
+    }
+    Ok(())
 }
 
 /// Parse `CORS_ORIGINS` (comma-separated `scheme://host[:port]`) into the
@@ -360,6 +390,22 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn weak_or_placeholder_ip_salts_are_refused() {
+        for weak in [
+            "x",
+            "short-salt-15ch",
+            "change-me",
+            "CHANGE_ME-0123456789abcdef",
+            "change-me-in-production",
+            "<your-salt-placeholder>",
+        ] {
+            assert!(check_ip_salt(weak).is_err(), "{weak}");
+        }
+        assert!(check_ip_salt("9f2c4e1ab7d3605e").is_ok());
+        assert!(check_ip_salt("q7Lx-2vR9kTz!mWb4Hc8").is_ok());
+    }
 
     #[test]
     fn rate_limit_defaults_to_two_seconds() {

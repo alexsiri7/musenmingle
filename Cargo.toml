@@ -46,6 +46,7 @@ uuid = { version = "1", features = ["v4", "serde"] }
 maud = "0.27.0"
 image = { version = "0.25.9", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
 dom_smoothie = "0.18"
+hmac = "0.12"
 
 [dev-dependencies]
 insta = { version = "1", features = ["json", "redactions"] }

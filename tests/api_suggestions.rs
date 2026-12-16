@@ -26,7 +26,7 @@ use musenmingle::issue_cap::FormIssueCap;
 use musenmingle::notify::Notifier;
 use musenmingle::runner::Runner;
 use musenmingle::sources::SkipReason;
-use musenmingle::suggestions::{MAX_NOTE_CHARS, RETRY_GRACE, Suggestions, ip_hash};
+use musenmingle::suggestions::{IpHashTable, MAX_NOTE_CHARS, RETRY_GRACE, Suggestions, ip_hash};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tower::ServiceExt;
@@ -396,7 +396,11 @@ async fn submissions_from_one_client_wait_for_its_lock() {
     let pool = db.migrated_pool().await;
     let app = app(&pool, SuggestionConfig::default(), None);
     let mut holder = pool.begin().await.unwrap();
-    let client = ip_hash([10, 0, 0, 1].into(), "test-salt");
+    let client = ip_hash(
+        [10, 0, 0, 1].into(),
+        "test-salt",
+        IpHashTable::SiteSuggestions,
+    );
     musenmingle::repo::lock_suggestion_submitter(&mut holder, &client)
         .await
         .unwrap();

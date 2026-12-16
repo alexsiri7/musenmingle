@@ -20,7 +20,8 @@ use std::net::IpAddr;
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
-use sha2::{Digest, Sha256};
+use hmac::{Hmac, Mac};
+use sha2::Sha256;
 use sqlx::PgPool;
 
 use crate::config::SuggestionConfig;
@@ -148,11 +149,35 @@ pub fn rate_limit_key(ip: IpAddr) -> String {
     }
 }
 
-pub fn ip_hash(ip: IpAddr, salt: &str) -> String {
-    format!(
-        "{:x}",
-        Sha256::digest(format!("{}{salt}", rate_limit_key(ip)))
-    )
+type HmacSha256 = Hmac<Sha256>;
+
+/// Which table an IP hash is stored in. Each gets its own label in the MAC, so
+/// the same visitor's site suggestions and contact requests cannot be linked by
+/// hash.
+#[derive(Debug, Clone, Copy)]
+pub enum IpHashTable {
+    SiteSuggestions,
+    ContactRequests,
+}
+
+impl IpHashTable {
+    fn label(self) -> &'static [u8] {
+        match self {
+            Self::SiteSuggestions => b"musenmingle ip hash: site_suggestions",
+            Self::ContactRequests => b"musenmingle ip hash: contact_requests",
+        }
+    }
+}
+
+/// The stored hash of a client's [`rate_limit_key`]: HMAC-SHA256 keyed by
+/// `salt` over `table`'s label, a NUL (never in a rate-limit key) and the key,
+/// hex-encoded.
+pub fn ip_hash(ip: IpAddr, salt: &str, table: IpHashTable) -> String {
+    let mut mac = HmacSha256::new_from_slice(salt.as_bytes()).expect("HMAC takes any key length");
+    mac.update(table.label());
+    mac.update(b"\0");
+    mac.update(rate_limit_key(ip).as_bytes());
+    format!("{:x}", mac.finalize().into_bytes())
 }
 
 pub fn issue_title(domain: &str) -> String {
@@ -286,7 +311,7 @@ impl Suggestions {
             Ok(s) => s,
             Err(e) => return Ok(Outcome::Invalid(e)),
         };
-        let ip_hash = ip_hash(client, &self.ip_salt);
+        let ip_hash = ip_hash(client, &self.ip_salt, IpHashTable::SiteSuggestions);
         let mut tx = pool.begin().await?;
         repo::lock_suggestion_submitter(&mut tx, &ip_hash).await?;
         let mut retry_after: Option<f64> = None;
@@ -501,11 +526,30 @@ mod tests {
     }
 
     #[test]
-    fn ip_hash_is_salted() {
+    fn ip_hash_is_keyed_by_salt_and_table() {
         let ip: IpAddr = "1.2.3.4".parse().unwrap();
-        assert_eq!(ip_hash(ip, "a"), ip_hash(ip, "a"));
-        assert_ne!(ip_hash(ip, "a"), ip_hash(ip, "b"));
-        assert_eq!(ip_hash(ip, "a").len(), 64);
+        let s = IpHashTable::SiteSuggestions;
+        assert_eq!(ip_hash(ip, "a", s), ip_hash(ip, "a", s));
+        assert_ne!(ip_hash(ip, "a", s), ip_hash(ip, "b", s));
+        assert_ne!(
+            ip_hash(ip, "a", s),
+            ip_hash(ip, "a", IpHashTable::ContactRequests)
+        );
+    }
+
+    #[test]
+    fn ip_hash_is_hmac_keyed_by_the_salt() {
+        // HMAC-SHA256("salt", label + "\0" + "1.2.3.4"), computed
+        // independently with Python's hmac module.
+        let ip: IpAddr = "1.2.3.4".parse().unwrap();
+        assert_eq!(
+            ip_hash(ip, "salt", IpHashTable::SiteSuggestions),
+            "5c8d3d50b4215b46395feccb1209c3213ad7a0f508790e462ec56d4c0a77e82a"
+        );
+        assert_eq!(
+            ip_hash(ip, "salt", IpHashTable::ContactRequests),
+            "e38519fcacf459fc5a109f919ef9e94dccde0458caf60ecc086bcdc66394c1dc"
+        );
     }
 
     #[test]
@@ -515,13 +559,11 @@ mod tests {
         let b = ip("2001:db8:1:2:ffff::9");
         assert_eq!(rate_limit_key(a), "2001:db8:1:2::/64");
         assert_eq!(rate_limit_key(a), rate_limit_key(b));
-        assert_eq!(ip_hash(a, "s"), ip_hash(b, "s"));
-        assert_ne!(ip_hash(a, "s"), ip_hash(ip("2001:db8:1:3::1"), "s"));
+        let hash = |ip| ip_hash(ip, "s", IpHashTable::SiteSuggestions);
+        assert_eq!(hash(a), hash(b));
+        assert_ne!(hash(a), hash(ip("2001:db8:1:3::1")));
         assert_eq!(rate_limit_key(ip("1.2.3.4")), "1.2.3.4");
-        assert_eq!(
-            ip_hash(ip("::ffff:1.2.3.4"), "s"),
-            ip_hash(ip("1.2.3.4"), "s")
-        );
+        assert_eq!(hash(ip("::ffff:1.2.3.4")), hash(ip("1.2.3.4")));
     }
 
     #[test]

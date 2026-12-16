@@ -438,8 +438,9 @@ cron ─────▶ |  musenmingle-ingest   |        |       musenmingle-api
   stay in the database); if
   GitHub fails the row stays `pending` and the next ingest run files it
   (adopting an open issue with the same title). Invalid input gets 400
-  `invalid`. Each client IP (stored only as `sha256(ip + salt)`; IPv6
-  clients are grouped by /64) may make 5 stored submissions per hour and 20
+  `invalid`. Each client IP (stored only as an HMAC-SHA256 keyed by
+  `SUGGESTION_IP_SALT` under a per-table label, so it differs from the
+  contact form's hash of the same IP; IPv6 clients are grouped by /64) may make 5 stored submissions per hour and 20
   per day, duplicates included; beyond that, 429 with `Retry-After`. The
   URL is never fetched. GitHub issues and comments from both forms share a
   site-wide daily cap (`FORM_ISSUES_PER_DAY`, `src/issue_cap.rs`); site
@@ -820,7 +821,7 @@ Both binaries apply pending migrations on start (sqlx takes a migration lock).
 | `TICKETMASTER_API_KEY` | ingest | unset → source skipped | Discovery API key |
 | `GITHUB_TOKEN` | both | unset → trips only logged; suggestions stay pending | Issues read/write on `GITHUB_REPO` |
 | `GITHUB_REPO` | both | `alexsiri7/musenmingle` | Where health and new-scraper issues are filed |
-| `SUGGESTION_IP_SALT` | api | — (required) | Secret salt for hashing submitter IPs |
+| `SUGGESTION_IP_SALT` | api | — (required) | Secret key for the stored submitter-IP hashes (HMAC-SHA256); at least 16 characters, placeholders such as `change-me` refused at startup |
 | `SUGGESTION_RATE_PER_HOUR` | api | `5` | Stored suggestions per client IP per hour |
 | `SUGGESTION_RATE_PER_DAY` | api | `20` | Stored suggestions per client IP per day |
 | `FORM_ISSUES_PER_DAY` | both | `20` | GitHub issues/comments the site's forms may file per London day (site suggestions at most half, rounded down; the rest is kept for contact requests); the rest wait as pending and the owner gets one ntfy digest per day |
