@@ -925,3 +925,258 @@ async fn tag_filters_facets_and_the_labelled_ai_note() {
     pool.close().await;
     db.drop_db().await;
 }
+
+#[tokio::test]
+async fn cut_off_output_is_retried_once_then_given_up_but_still_charged() {
+    let Some(db) = TestDb::create("cut_off_output_is_retried_once").await else {
+        return;
+    };
+    let pool = db.migrated_pool().await;
+    let a = event(&pool, "Show A", "barbican", now()).await;
+    let b = event(&pool, "Show B", "barbican", now()).await;
+    let (requesty, ntfy) = (MockServer::start().await, MockServer::start().await);
+    Mock::given(method("POST"))
+        .and(path("/v1/chat/completions"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "choices": [{
+                "message": { "role": "assistant", "content": "{\"results\": [" },
+                "finish_reason": "length"
+            }],
+            "usage": {
+                "prompt_tokens": 1000, "completion_tokens": 200,
+                "prompt_tokens_details": { "cached_tokens": 0, "caching_tokens": 0 }
+            }
+        })))
+        .mount(&requesty)
+        .await;
+    let e = enricher(&requesty, &ntfy, config());
+
+    let r = e.run(&pool, now(), &PageTexts::new()).await.unwrap();
+    assert_eq!((r.enriched, r.failed, r.calls), (0, 2, 2), "{r:?}");
+    assert_eq!(r.cost_usd, Decimal::new(16, 3));
+
+    let reqs = requesty.received_requests().await.unwrap();
+    assert_eq!(reqs.len(), 2);
+    assert!(batch_of(&reqs[1]).1, "the second request is the retry");
+    let body: Value = serde_json::from_slice(&reqs[1].body).unwrap();
+    assert!(
+        body["messages"][2]["content"]
+            .as_str()
+            .unwrap()
+            .contains("output was cut off (max_tokens)")
+    );
+
+    let errors: Vec<String> =
+        sqlx::query_scalar("SELECT error FROM events.enrichment_failures ORDER BY event_id")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(errors.len(), 2);
+    assert!(
+        errors
+            .iter()
+            .all(|e| e == "output was cut off (max_tokens)"),
+        "{errors:?}"
+    );
+    assert_eq!(spend(&pool).await, (2, Decimal::new(16, 3)));
+    let all_ok: bool = sqlx::query_scalar("SELECT bool_and(ok) FROM events.enrichment_calls")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert!(all_ok);
+
+    for id in [a, b] {
+        let cool: Option<String> =
+            sqlx::query_scalar("SELECT whats_cool FROM events.events WHERE id = $1")
+                .bind(id)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(cool, None);
+    }
+    pool.close().await;
+    db.drop_db().await;
+}
+
+#[tokio::test]
+async fn a_refused_retry_leaves_the_event_for_the_next_pass() {
+    let Some(db) = TestDb::create("a_refused_retry_leaves_the_event").await else {
+        return;
+    };
+    let pool = db.migrated_pool().await;
+    let _good_id = event(&pool, "Good show", "barbican", now()).await;
+    let bad_id = event(&pool, "Bad show", "barbican", now()).await;
+    let (requesty, ntfy) = (MockServer::start().await, MockServer::start().await);
+    Mock::given(method("POST"))
+        .and(path("/topic"))
+        .respond_with(ResponseTemplate::new(200))
+        .mount(&ntfy)
+        .await;
+    let calls = Arc::new(AtomicUsize::new(0));
+    Mock::given(method("POST"))
+        .and(path("/v1/chat/completions"))
+        .respond_with(move |req: &MockRequest| {
+            let n = calls.fetch_add(1, Ordering::SeqCst);
+            if n == 0 {
+                let (pairs, _retry) = batch_of(req);
+                let results = pairs
+                    .iter()
+                    .rev()
+                    .map(|(id, title)| {
+                        if title.starts_with("Bad") {
+                            bad(id)
+                        } else {
+                            good(id, title)
+                        }
+                    })
+                    .collect();
+                chat_reply(results)
+            } else {
+                ResponseTemplate::new(402).set_body_json(json!({
+                    "error": { "message": "organization balance exhausted" }
+                }))
+            }
+        })
+        .mount(&requesty)
+        .await;
+    let e = enricher(&requesty, &ntfy, config());
+
+    let r = e.run(&pool, now(), &PageTexts::new()).await.unwrap();
+    assert_eq!((r.enriched, r.failed, r.calls), (1, 0, 2), "{r:?}");
+    assert_eq!(r.stopped.as_deref(), Some("Requesty credits exhausted"));
+    let failed_rows: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM events.enrichment_failures WHERE event_id = $1")
+            .bind(bad_id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(failed_rows, 0, "not given up");
+    let cool: Option<String> =
+        sqlx::query_scalar("SELECT whats_cool FROM events.events WHERE id = $1")
+            .bind(bad_id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(cool, None);
+
+    requesty.reset().await;
+    mount_chat(&requesty, Arc::new(AtomicUsize::new(0))).await;
+    let r = e.run(&pool, now(), &PageTexts::new()).await.unwrap();
+    assert_eq!((r.queued, r.calls, r.failed), (1, 2, 1), "{r:?}");
+    pool.close().await;
+    db.drop_db().await;
+}
+
+#[tokio::test]
+async fn wrong_embedding_dimensions_stop_the_pass_and_store_nothing() {
+    let Some(db) = TestDb::create("wrong_embedding_dimensions").await else {
+        return;
+    };
+    let pool = db.migrated_pool().await;
+    if !common::has_pgvector(&pool).await {
+        common::notice("SKIPPING wrong_embedding_dimensions: no pgvector on the test server");
+        pool.close().await;
+        db.drop_db().await;
+        return;
+    }
+    event(&pool, "Good show", "barbican", now()).await;
+    let (requesty, ntfy) = (MockServer::start().await, MockServer::start().await);
+    mount_chat(&requesty, Arc::new(AtomicUsize::new(0))).await;
+    Mock::given(method("POST"))
+        .and(path("/v1/embeddings"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "data": [{ "index": 0, "embedding": [0.1, 0.2, 0.3] }],
+            "usage": { "prompt_tokens": 10 }
+        })))
+        .mount(&requesty)
+        .await;
+    let e = enricher(
+        &requesty,
+        &ntfy,
+        EnrichConfig {
+            embed_model: Some("openai/text-embedding-3-small".into()),
+            ..config()
+        },
+    );
+    let r = e.run(&pool, now(), &PageTexts::new()).await.unwrap();
+    assert_eq!((r.enriched, r.embedded), (1, 0), "{r:?}");
+    assert_eq!(
+        r.stopped.as_deref(),
+        Some("openai/text-embedding-3-small does not return 1536 dimensions")
+    );
+    let count: i64 = sqlx::query_scalar("SELECT count(*) FROM events.event_embeddings")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(count, 0);
+    let rows: Vec<(bool, Option<String>)> = sqlx::query_as(
+        "SELECT ok, error FROM events.enrichment_calls WHERE model = 'openai/text-embedding-3-small'",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        rows,
+        [(false, Some("expected 1536 dimensions".to_string()))]
+    );
+    pool.close().await;
+    db.drop_db().await;
+}
+
+#[tokio::test]
+async fn without_pgvector_more_like_this_and_embeddings_are_quietly_off() {
+    let Some(db) = TestDb::create("without_pgvector_more_like_this").await else {
+        return;
+    };
+    let pool = db.migrated_pool().await;
+    let target = event(
+        &pool,
+        "Target",
+        "barbican",
+        Utc::now() + chrono::Duration::days(3),
+    )
+    .await;
+    if store::embeddings_available(&pool).await.unwrap() {
+        sqlx::query("DROP TABLE events.event_embeddings")
+            .execute(&pool)
+            .await
+            .expect("DROP TABLE events.event_embeddings (no CASCADE)");
+    }
+    assert!(!store::embeddings_available(&pool).await.unwrap());
+    assert!(
+        store::more_like_this(&pool, target, Utc::now(), 5)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+
+    let app = app(&pool);
+    let (status, body) = get(&app, &format!("/v1/events/{target}/similar")).await;
+    assert_eq!(status, StatusCode::OK);
+    let body: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(body["similar"], json!([]), "{body}");
+    let (status, html) = get(&app, &format!("/events/{target}")).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(!html.contains("More like this"));
+
+    let (requesty, ntfy) = (MockServer::start().await, MockServer::start().await);
+    mount_chat(&requesty, Arc::new(AtomicUsize::new(0))).await;
+    let embed_calls = Arc::new(AtomicUsize::new(0));
+    mount_embeddings(&requesty, embed_calls.clone()).await;
+    let e = enricher(
+        &requesty,
+        &ntfy,
+        EnrichConfig {
+            embed_model: Some("openai/text-embedding-3-small".into()),
+            ..config()
+        },
+    );
+    let r = e.run(&pool, now(), &PageTexts::new()).await.unwrap();
+    assert_eq!(r.embedded, 0, "{r:?}");
+    assert_eq!(embed_calls.load(Ordering::SeqCst), 0);
+    assert_eq!(r.enriched, 1, "{r:?}");
+    assert!(r.stopped.is_none(), "{r:?}");
+
+    pool.close().await;
+    db.drop_db().await;
+}
