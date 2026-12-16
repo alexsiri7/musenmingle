@@ -39,12 +39,27 @@ pub fn connect_options(url: &str) -> Result<PgConnectOptions, sqlx::Error> {
     Ok(PgConnectOptions::from_str(url)?.options([("search_path", SCHEMA)]))
 }
 
+/// Postgres cancels any statement on the API's connections that runs longer
+/// than this, so a slow query cannot hold one of the pool's few connections.
+pub const API_STATEMENT_TIMEOUT: &str = "5s";
+
 /// Connect a pool (search_path pinned to `events`).
 pub async fn connect(url: &str) -> Result<PgPool, sqlx::Error> {
+    pool(connect_options(url)?).await
+}
+
+/// [`connect`] with [`API_STATEMENT_TIMEOUT`] on every connection, for the
+/// HTTP service. Migrations and ingest work use [`connect`]: they may
+/// legitimately run longer.
+pub async fn connect_api(url: &str) -> Result<PgPool, sqlx::Error> {
+    pool(connect_options(url)?.options([("statement_timeout", API_STATEMENT_TIMEOUT)])).await
+}
+
+async fn pool(options: PgConnectOptions) -> Result<PgPool, sqlx::Error> {
     PgPoolOptions::new()
         .max_connections(5)
         .acquire_timeout(Duration::from_secs(10))
-        .connect_with(connect_options(url)?)
+        .connect_with(options)
         .await
 }
 

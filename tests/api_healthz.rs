@@ -37,3 +37,19 @@ async fn healthz_ok_with_database() {
     pool.close().await;
     db.drop_db().await;
 }
+
+#[tokio::test]
+async fn api_pool_bounds_statement_time() {
+    let Some(db) = TestDb::create("api_pool_bounds_statement_time").await else {
+        return;
+    };
+    db.migrated_pool().await.close().await;
+    let pool = musenmingle::db::connect_api(&db.url()).await.unwrap();
+    let timeout: String = sqlx::query_scalar("SHOW statement_timeout")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(timeout, "5s");
+    pool.close().await;
+    db.drop_db().await;
+}

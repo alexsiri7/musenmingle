@@ -7,6 +7,9 @@ they are not renamed or removed without notice; new fields may be added.
 - Prices are decimal **strings** (`"12.50"`, `"0"`), in `currency`.
 - Read-API errors are `{"error": "<message>"}` with status 400 (bad
   parameters), 404 (not found) or 500.
+- Every endpoint except `GET /healthz` answers an empty `503` when the
+  service is overloaded (256 requests already in flight) or a request
+  takes longer than 30 s; retry later.
 
 The same process also serves human-facing HTML pages (not part of this
 API's stability promise): `GET /` (upcoming events with a filter form that

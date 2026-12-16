@@ -24,10 +24,16 @@ async fn main() -> anyhow::Result<()> {
         }
     };
     let suggestions = Suggestions::new(config.suggestions.clone(), filer)?;
-    let pool = db::connect(&config.database_url)
+    let migrations = db::connect(&config.database_url)
         .await
         .context("connecting to the database")?;
-    db::migrate(&pool).await.context("running migrations")?;
+    db::migrate(&migrations)
+        .await
+        .context("running migrations")?;
+    migrations.close().await;
+    let pool = db::connect_api(&config.database_url)
+        .await
+        .context("connecting to the database")?;
 
     let addr = SocketAddr::from(([0, 0, 0, 0], config.port));
     let listener = tokio::net::TcpListener::bind(addr)
