@@ -83,9 +83,9 @@ npx cap open ios                         # then run the App scheme
 
 `.github/workflows/android.yml` runs on changes under `mobile/` and by hand
 (*Run workflow*). It builds `bundleRelease` with `versionCode` = the run
-number and uploads the AAB as an artifact. Pull requests build it unsigned
-when the Doppler token isn't available; on `main` and manual runs a missing
-token fails the job.
+number and uploads the AAB as an artifact. Pull requests always build it
+unsigned and never see the Doppler token; on `main` and manual runs a
+missing token fails the job.
 
 The upload key lives in Doppler. The workflow reads it with the repository
 secret `DOPPLER_TOKEN`, a Doppler service token for the config holding:
@@ -108,9 +108,9 @@ keytool -genkeypair -keystore upload.jks -alias upload -keyalg RSA -keysize 4096
 
 `.github/workflows/ios.yml` runs on the same triggers on a macOS runner. It
 archives the app with the build number = the run number and uploads the
-IPA as an artifact. Pull requests build it unsigned when the signing
-credentials aren't available; on `main` and manual runs their absence fails
-the job.
+IPA as an artifact. Pull requests always build it unsigned and never see
+the signing credentials; on `main` and manual runs their absence fails the
+job.
 
 It reads the credentials from Doppler through the same `DOPPLER_TOKEN`
 repository secret (its config then holds both platforms' secrets):
