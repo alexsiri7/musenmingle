@@ -41,7 +41,7 @@ Submissions from the same client SHALL be limited to 5 per hour and 20 per day, 
 
 ### Requirement: Each accepted suggestion becomes one scraper issue
 
-Each accepted suggestion SHALL become exactly one GitHub issue labelled `new-scraper`, carrying the URL, the note and a checklist, so the autonomous worker can write that site's scraper. If filing fails, the suggestion SHALL stay pending and be filed by a later ingest run, adopting an open issue with the same title rather than duplicating it.
+Each accepted suggestion SHALL become exactly one GitHub issue labelled `new-scraper`, carrying only the registrable domain, the suggestion's row id and a checklist, so the autonomous worker can write that site's scraper; the submitted URL and the note stay in the database and are never posted. If filing fails, the suggestion SHALL stay pending and be filed by a later ingest run, adopting an open issue with the same title rather than duplicating it.
 
 #### Scenario: GitHub unavailable
 - GIVEN GitHub is failing
