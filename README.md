@@ -438,8 +438,9 @@ cron ─────▶ |  musenmingle-ingest   |        |       musenmingle-api
   stay in the database); if
   GitHub fails the row stays `pending` and the next ingest run files it
   (adopting an open issue with the same title). Invalid input gets 400
-  `invalid`. Each client IP (stored only as `sha256(ip + salt)`; IPv6
-  clients are grouped by /64) may make 5 stored submissions per hour and 20
+  `invalid`. Each client IP (stored only as an HMAC-SHA256 keyed by
+  `SUGGESTION_IP_SALT` under a per-table label, so it differs from the
+  contact form's hash of the same IP; IPv6 clients are grouped by /64) may make 5 stored submissions per hour and 20
   per day, duplicates included; beyond that, 429 with `Retry-After`. The
   URL is never fetched. GitHub issues and comments from both forms share a
   site-wide daily cap (`FORM_ISSUES_PER_DAY`, `src/issue_cap.rs`); site

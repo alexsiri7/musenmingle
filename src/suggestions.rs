@@ -151,8 +151,9 @@ pub fn rate_limit_key(ip: IpAddr) -> String {
 
 type HmacSha256 = Hmac<Sha256>;
 
-/// Which table an IP hash is stored in. Each gets its own key, so the same
-/// visitor's site suggestions and contact requests cannot be linked by hash.
+/// Which table an IP hash is stored in. Each gets its own label in the MAC, so
+/// the same visitor's site suggestions and contact requests cannot be linked by
+/// hash.
 #[derive(Debug, Clone, Copy)]
 pub enum IpHashTable {
     SiteSuggestions,
@@ -160,21 +161,21 @@ pub enum IpHashTable {
 }
 
 impl IpHashTable {
-    fn key_label(self) -> &'static [u8] {
+    fn label(self) -> &'static [u8] {
         match self {
-            Self::SiteSuggestions => b"musenmingle ip hash key: site_suggestions",
-            Self::ContactRequests => b"musenmingle ip hash key: contact_requests",
+            Self::SiteSuggestions => b"musenmingle ip hash: site_suggestions",
+            Self::ContactRequests => b"musenmingle ip hash: contact_requests",
         }
     }
 }
 
-/// The stored hash of a client's [`rate_limit_key`]: HMAC-SHA256 under a key
-/// derived from `salt` and `table`, hex-encoded.
+/// The stored hash of a client's [`rate_limit_key`]: HMAC-SHA256 keyed by
+/// `salt` over `table`'s label, a NUL (never in a rate-limit key) and the key,
+/// hex-encoded.
 pub fn ip_hash(ip: IpAddr, salt: &str, table: IpHashTable) -> String {
-    let mut kdf = HmacSha256::new_from_slice(salt.as_bytes()).expect("HMAC takes any key length");
-    kdf.update(table.key_label());
-    let mut mac = HmacSha256::new_from_slice(&kdf.finalize().into_bytes())
-        .expect("HMAC takes any key length");
+    let mut mac = HmacSha256::new_from_slice(salt.as_bytes()).expect("HMAC takes any key length");
+    mac.update(table.label());
+    mac.update(b"\0");
     mac.update(rate_limit_key(ip).as_bytes());
     format!("{:x}", mac.finalize().into_bytes())
 }
@@ -537,17 +538,17 @@ mod tests {
     }
 
     #[test]
-    fn ip_hash_is_hmac_under_a_key_derived_from_the_salt() {
-        // HMAC-SHA256(HMAC-SHA256("salt", label), "1.2.3.4"), computed
+    fn ip_hash_is_hmac_keyed_by_the_salt() {
+        // HMAC-SHA256("salt", label + "\0" + "1.2.3.4"), computed
         // independently with Python's hmac module.
         let ip: IpAddr = "1.2.3.4".parse().unwrap();
         assert_eq!(
             ip_hash(ip, "salt", IpHashTable::SiteSuggestions),
-            "77821156b4314f7c061a14207ab484dfefcd94d92262e0859907cc13d67fe1eb"
+            "5c8d3d50b4215b46395feccb1209c3213ad7a0f508790e462ec56d4c0a77e82a"
         );
         assert_eq!(
             ip_hash(ip, "salt", IpHashTable::ContactRequests),
-            "23388763384f55b79c7a8ba897efc6588c7518479000698ef174cabf994d4508"
+            "e38519fcacf459fc5a109f919ef9e94dccde0458caf60ecc086bcdc66394c1dc"
         );
     }
 
