@@ -44,7 +44,7 @@ const EVENT_PREFIX: &str = "/event/";
 /// The venue of an item that names none.
 const DEFAULT_VENUE: &str = "Smith Square Hall";
 /// The venues this site speaks for (`sources::own_venues`).
-pub const OWN_VENUES: &[&str] = &[DEFAULT_VENUE];
+pub const OWN_VENUES: &[&str] = &[DEFAULT_VENUE, "Smith Square Crypt"];
 const VENUE_ADDRESS: &str = "Smith Square, Westminster, London SW1P 3HA";
 const ELSEWHERE: &str = "elsewhere";
 /// "Visiting": a hire by a visiting promoter, not a genre.

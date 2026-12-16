@@ -54,19 +54,17 @@ impl Resolver {
 
 /// Whether `venue` is one of a source's own venues (`own`, its declared
 /// names: `sources::own_venues` and its `display_name`): the same venue
-/// through the aliases, or a compatible name
-/// (`matching::venue_names_compatible`). Coordinates are not used: they
-/// come from scraped pages. A name that leads to no venue (an area) is
+/// through the aliases. Unlike merge matching, shared words don't count
+/// (William Morris Gallery is not the William Morris Society), nor do
+/// coordinates, which come from scraped pages; another spelling of an own
+/// venue is declared with it. A name that leads to no venue (an area) is
 /// nobody's own.
 pub fn is_own_venue(resolver: &Resolver, own: &[String], venue: Option<&str>) -> bool {
     let target = resolver.resolve(venue);
-    if target == Resolved::None {
-        return false;
-    }
-    own.iter().any(|name| {
-        resolver.resolve(Some(name)) == target
-            || crate::matching::venue_names_compatible(Some(name), venue)
-    })
+    target != Resolved::None
+        && own
+            .iter()
+            .any(|name| resolver.resolve(Some(name)) == target)
 }
 
 /// URL slug of a venue name: folded to ASCII, lower case, `&` as "and",
@@ -206,7 +204,6 @@ mod tests {
         assert!(own(&["Whitechapel Gallery"], Some("Whitechapel Gallery")));
         assert!(own(&["ICA"], Some("Institute of Contemporary Arts")));
         assert!(own(&["Serpentine South Gallery"], Some("Serpentine South")));
-        assert!(own(&["Tate Modern"], Some("Tate Modern Bankside")));
         assert!(own(&["Barbican"], Some("Barbican Centre")));
         assert!(!own(&["Clerkenwell"], Some("Clerkenwell")));
         assert!(!own(&["Gallery"], Some("Gallery")));
@@ -217,6 +214,15 @@ mod tests {
         assert!(!own(
             &["Serpentine North Gallery"],
             Some("Serpentine South Gallery")
+        ));
+        assert!(!own(&["Tate Modern"], Some("Tate Modern Bankside")));
+        assert!(!own(
+            &["William Morris Gallery"],
+            Some("William Morris Society")
+        ));
+        assert!(!own(
+            &["William Morris Society"],
+            Some("William Morris Gallery")
         ));
     }
 
