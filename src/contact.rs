@@ -273,7 +273,11 @@ pub async fn submit(
         Ok(r) => r,
         Err(e) => return Ok(Outcome::Invalid(e)),
     };
-    let ip_hash = suggestions::ip_hash(client, suggestions.ip_salt());
+    let ip_hash = suggestions::ip_hash(
+        client,
+        suggestions.ip_salt(),
+        suggestions::IpHashTable::ContactRequests,
+    );
     let mut tx = pool.begin().await?;
     sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 1))")
         .bind(&ip_hash)

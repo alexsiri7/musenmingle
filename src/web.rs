@@ -3290,8 +3290,9 @@ async fn about() -> Response {
                             "it; your note stays in our database."
                         }
                         li {
-                            "If you use the contact form, we keep what you send and the same salted IP hash "
-                            "in our database. Our issue tracker only gets the site's domain and what kind "
+                            "If you use the contact form, we keep what you send and a salted IP hash in our "
+                            "database (salted differently, so it can't be matched to your suggestions). "
+                            "Our issue tracker only gets the site's domain and what kind "
                             "of request it is, so we can act on it; your message and any email address "
                             "stay in our database, and an email address is only used to reply."
                         }
