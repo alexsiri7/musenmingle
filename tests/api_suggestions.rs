@@ -158,8 +158,11 @@ async fn accepted_suggestion_files_one_issue_and_dedupes_by_domain() {
     let created = &github.received_requests().await.unwrap()[0];
     let issue: Value = serde_json::from_slice(&created.body).unwrap();
     let issue_body = issue["body"].as_str().unwrap();
-    assert!(issue_body.contains("<https://www.example-gallery.org.uk/whats-on>"));
-    assert!(issue_body.contains("tiny gallery"));
+    assert!(issue_body.contains("<https://www.example-gallery.org.uk/>"));
+    assert!(issue_body.contains("site suggestion #"));
+    for leak in ["whats-on", "tiny gallery"] {
+        assert!(!issue_body.contains(leak), "{leak} leaked: {issue_body}");
+    }
     assert!(issue_body.contains("### Checklist"));
 
     let note: Option<String> =

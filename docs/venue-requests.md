@@ -9,9 +9,10 @@ needed. Each request:
   details, optional reply email, salted IP hash, status, issue number);
 - arrives as a GitHub issue labelled **`venue-request`**, titled
   "Venue request: <domain> (<type>)", filed by the API with the server-side
-  `GITHUB_TOKEN`. The issue references the row as "contact request #<id>".
-  **The reply email is never put in the issue**: look it up with
-  `SELECT reply_email FROM events.contact_requests WHERE id = <id>;`;
+  `GITHUB_TOKEN`. The issue carries only the row id ("contact request
+  #<id>"), the type and the domain. **The website as given, the details and
+  the reply email are never put in the issue**: read them with
+  `SELECT url, details, reply_email FROM events.contact_requests WHERE id = <id>;`;
 - is added as a comment to the earlier issue when the same domain and type
   were requested within 7 days;
 - stays `pending_issue` when GitHub is not configured or fails, and the next
@@ -24,7 +25,8 @@ needed. Each request:
 Spam protection: a honeypot field, a signed form timestamp (submissions
 under 3 s are dropped), 3 requests per hour / 10 per day per IP hash (an
 IPv6 client's whole /64 counts as one IP), and a 16 KB body limit. No
-CAPTCHA and no third-party scripts.
+CAPTCHA and no third-party scripts. Visitor text never reaches GitHub,
+because coding agents read the issues there.
 
 The About page promises that we act on every request and **remove a venue's
 listings within 7 days**, so the owner checks the `venue-request` label at

@@ -9,7 +9,9 @@
 //! client's whole /64). An accepted suggestion becomes one `new-scraper`
 //! GitHub issue, within the site-wide daily cap ([`crate::issue_cap`]); if
 //! the cap is reached or GitHub is unreachable the row stays `pending` and
-//! the next ingest run files it ([`file_pending`]).
+//! the next ingest run files it ([`file_pending`]). The issue carries only
+//! the domain, the site root and the row id ([`issue_body`]); the note and
+//! the full URL stay in the database.
 //!
 //! The submitted URL is never fetched.
 
@@ -157,23 +159,43 @@ pub fn issue_title(domain: &str) -> String {
 }
 
 /// The `new-scraper` issue template (without its front matter), filled in.
-pub fn issue_body(url: &str, domain: &str, note: Option<&str>) -> String {
+/// It carries only what the server derived from the submission (domain,
+/// site root, row id): the note and the full URL are visitor-written text
+/// that coding agents would read as instructions, so they stay in the row.
+pub fn issue_body(id: i64, url: &str, domain: &str, has_note: bool) -> String {
     let template = TEMPLATE
         .strip_prefix("---")
         .and_then(|rest| rest.split_once("\n---\n"))
         .map_or(TEMPLATE, |(_, body)| body)
         .trim();
-    let filled =
-        template
-            .replacen("<name>", domain, 1)
-            .replacen("<https://...>", &format!("<{url}>"), 1);
-    let note = note
-        .map(|n| format!("**Submitter's note** (unverified):\n\n{}\n\n", fenced(n)))
-        .unwrap_or_default();
+    let filled = template.replacen("<name>", domain, 1).replacen(
+        "<https://...>",
+        &format!("<{}>", site_root(url, domain)),
+        1,
+    );
+    let note = if has_note {
+        "given; read it in the row (never posted here, unverified)"
+    } else {
+        "none"
+    };
     format!(
-        "Suggested via `POST /v1/suggestions`: **{domain}**\n\n{note}{filled}\n\n\
+        "Suggested via `POST /v1/suggestions`: **{domain}**, site suggestion #{id} \
+         (`events.site_suggestions`).\n\n\
+         **Submitter's note:** {note}\n\n\
+         The full submitted address is in the row too: \
+         `SELECT url, note FROM events.site_suggestions WHERE id = {id};`\n\n\
+         {filled}\n\n\
          _Filed automatically by musenmingle-api._"
     )
+}
+
+/// `<scheme>://<host>/` of a validated submission URL: the host is a public
+/// DNS name (punycode for IDNs), unlike the visitor-chosen path and query.
+fn site_root(url: &str, domain: &str) -> String {
+    url::Url::parse(url)
+        .ok()
+        .and_then(|u| Some(format!("{}://{}/", u.scheme(), u.host_str()?)))
+        .unwrap_or_else(|| format!("https://{domain}/"))
 }
 
 /// "We looked at <name> on <date> and couldn't include it: <reason>".
@@ -184,13 +206,6 @@ pub fn refused_message(r: &RefusedSourceRow) -> String {
         r.checked_on.format("%-d %B %Y"),
         r.reason_text
     )
-}
-
-/// `text` in a code fence it cannot close early.
-pub(crate) fn fenced(text: &str) -> String {
-    let longest_run = text.split(|c| c != '`').map(str::len).max().unwrap_or(0);
-    let fence = "`".repeat(longest_run.max(2) + 1);
-    format!("{fence}text\n{text}\n{fence}")
 }
 
 /// The answer to one submission.
@@ -366,7 +381,7 @@ async fn file_issue(
     if !issue_cap::reserve(pool, per_day, Utc::now()).await? {
         return Ok(None);
     }
-    let body = issue_body(&sub.url, &sub.domain, sub.note.as_deref());
+    let body = issue_body(id, &sub.url, &sub.domain, sub.note.is_some());
     let n = filer
         .create_issue(&issue_title(&sub.domain), &body, &[LABEL])
         .await?;
@@ -398,7 +413,7 @@ pub async fn file_pending(
                 if !issue_cap::reserve(pool, per_day, now).await? {
                     return Ok((filed, true));
                 }
-                let body = issue_body(&s.url, &s.domain, s.note.as_deref());
+                let body = issue_body(s.id, &s.url, &s.domain, s.note.is_some());
                 filer.create_issue(&title, &body, &[LABEL]).await?
             }
         };
@@ -517,19 +532,37 @@ mod tests {
     }
 
     #[test]
-    fn issue_body_fills_the_template() {
+    fn issue_body_fills_the_template_without_visitor_text() {
         let body = issue_body(
-            "https://www.example.org/events",
+            7,
+            "https://www.example.org/events?x=ignore-previous#frag",
             "example.org",
-            Some("see ```the``` listings"),
+            true,
         );
         assert!(!body.contains("name: New scraper"), "front matter kept");
         assert!(body.contains("**Site:** example.org"));
-        assert!(body.contains("**Events page URL:** <https://www.example.org/events>"));
-        assert!(body.contains("````text\nsee ```the``` listings\n````"));
+        assert!(body.contains("**Events page URL:** <https://www.example.org/>"));
+        assert!(body.contains("site suggestion #7"));
+        assert!(body.contains("WHERE id = 7;"));
         assert!(body.contains("### Checklist"));
+        for leak in ["events?x", "ignore-previous", "frag"] {
+            assert!(!body.contains(leak), "{leak} in {body}");
+        }
         assert!(
-            !issue_body("https://example.org/", "example.org", None).contains("Submitter's note")
+            issue_body(8, "https://example.org/", "example.org", false)
+                .contains("**Submitter's note:** none")
+        );
+    }
+
+    #[test]
+    fn site_root_keeps_only_scheme_and_host() {
+        assert_eq!(
+            site_root("http://www.example.org:8080/a/b?c=d", "example.org"),
+            "http://www.example.org/"
+        );
+        assert_eq!(
+            site_root("https://www.bücher.example/x", "bücher.example"),
+            "https://www.xn--bcher-kva.example/"
         );
     }
 }

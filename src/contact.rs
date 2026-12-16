@@ -4,10 +4,10 @@
 //! A request is validated, stored in `events.contact_requests` and turned
 //! into a `venue-request` GitHub issue through the same server-side
 //! [`IssueFiler`] as site suggestions, so venues need no GitHub account and
-//! never see the (private) repository. The issue references only the row id:
-//! the optional reply email stays in the database and is never sent to
-//! GitHub. All visitor text in the issue is inside a code fence with
-//! backticks removed, so it cannot inject Markdown or HTML.
+//! never see the (private) repository. The issue carries only the row id,
+//! the request type and the domain: the website as given, the details and
+//! the optional reply email stay in the database and are never sent to
+//! GitHub, where coding agents read issues.
 //!
 //! A second request for the same registrable domain and type within
 //! [`DEDUPE_WINDOW`] is added as a comment on the first one's issue. Issues
@@ -225,38 +225,24 @@ pub fn issue_title(domain: &str, t: RequestType) -> String {
     format!("Venue request: {domain} ({})", t.short())
 }
 
-/// Visitor text for an issue: backticks removed (so it cannot close the
-/// fence), inside a code fence (so Markdown/HTML/@mentions stay inert).
-fn quoted(text: &str) -> String {
-    suggestions::fenced(&text.replace('`', "'"))
-}
-
-/// Issue (or comment) body. Never includes the reply email.
-pub fn issue_body(
-    id: i64,
-    t: RequestType,
-    url: &str,
-    domain: &str,
-    details: &str,
-    has_email: bool,
-) -> String {
+/// Issue (or comment) body. Never includes visitor-written text.
+pub fn issue_body(id: i64, t: RequestType, domain: &str, has_email: bool) -> String {
     format!(
         "Sent with the contact form on the site: **contact request #{id}** \
          (`events.contact_requests`).\n\n\
          - **Type:** {}\n\
          - **Domain:** {domain}\n\
-         - **Reply email:** {}\n\n\
-         **Website (as given):**\n\n{}\n\n\
-         **Details (unverified, as given):**\n\n{}\n\n\
+         - **Reply email:** {}\n\
+         - **Website and details:** in the row: \
+         `SELECT url, details, reply_email FROM events.contact_requests WHERE id = {id};` \
+         (never posted here)\n\n\
          Procedure: `docs/venue-requests.md` (removals within 7 days).",
         t.label(),
         if has_email {
-            "given; see the row in `events.contact_requests` (never posted here)"
+            "given (never posted here)"
         } else {
             "none"
         },
-        quoted(url),
-        quoted(details),
     )
 }
 
@@ -264,9 +250,7 @@ pub fn issue_body(
 struct Row {
     id: i64,
     request_type: String,
-    url: String,
     domain: String,
-    details: String,
     has_email: bool,
     created_at: DateTime<Utc>,
 }
@@ -354,7 +338,7 @@ async fn deliver(
     now: DateTime<Utc>,
 ) -> anyhow::Result<bool> {
     let Some(row): Option<Row> = sqlx::query_as(
-        "SELECT id, request_type, url, domain, details, reply_email IS NOT NULL AS has_email,
+        "SELECT id, request_type, domain, reply_email IS NOT NULL AS has_email,
                 created_at
          FROM events.contact_requests WHERE id = $1 AND status = 'pending_issue'",
     )
@@ -365,14 +349,7 @@ async fn deliver(
         return Ok(true);
     };
     let t = RequestType::parse(&row.request_type).unwrap_or(RequestType::Other);
-    let body = issue_body(
-        row.id,
-        t,
-        &row.url,
-        &row.domain,
-        &row.details,
-        row.has_email,
-    );
+    let body = issue_body(row.id, t, &row.domain, row.has_email);
     let earlier: Option<i64> = sqlx::query_scalar(
         "SELECT github_issue_number FROM events.contact_requests
          WHERE domain = $1 AND request_type = $2 AND id <> $3
@@ -525,25 +502,12 @@ mod tests {
     }
 
     #[test]
-    fn issue_body_is_inert_and_has_no_email() {
-        let evil = "<img src=x onerror=alert(1)> **bold** @alexsiri7\n```\n# heading\n[x](javascript:alert(1))";
-        let body = issue_body(
-            42,
-            RequestType::Other,
-            "https://example.org/`a`",
-            "example.org",
-            evil,
-            true,
-        );
-        // Visitor text only appears inside one fence each, with no backticks.
-        let fence_lines: Vec<&str> = body.lines().filter(|l| l.starts_with("```")).collect();
-        assert_eq!(fence_lines, ["```text", "```", "```text", "```"], "{body}");
-        let details_start = body.find("<img").unwrap();
-        let open = body[..details_start].rfind("```text\n").unwrap();
-        let close = body[details_start..].find("\n```").unwrap() + details_start;
-        assert!(open < details_start && close > details_start);
-        assert!(body.contains("'''\n# heading"), "{body}");
+    fn issue_body_has_no_visitor_text() {
+        let body = issue_body(42, RequestType::Other, "example.org", true);
         assert!(body.contains("contact request #42"));
+        assert!(body.contains("**Domain:** example.org"));
+        assert!(body.contains("FROM events.contact_requests WHERE id = 42;"));
+        assert!(!body.lines().any(|l| l.starts_with("```")), "{body}");
         assert_eq!(
             issue_title("example.org", RequestType::RemoveListings),
             "Venue request: example.org (remove listings)"

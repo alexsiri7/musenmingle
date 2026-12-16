@@ -201,7 +201,7 @@ async fn honeypot_and_too_fast_submissions_are_dropped_silently() {
 }
 
 #[tokio::test]
-async fn files_an_inert_issue_without_the_email_and_dedupes_by_comment() {
+async fn files_an_issue_without_visitor_text_and_dedupes_by_comment() {
     let Some(db) = TestDb::create("contact_files_issue").await else {
         return;
     };
@@ -241,12 +241,14 @@ async fn files_an_inert_issue_without_the_email_and_dedupes_by_comment() {
     );
     assert_eq!(issue["labels"], json!(["venue-request"]));
     let b = issue["body"].as_str().unwrap();
-    assert!(!b.contains("owner@example-venue.org"), "email leaked: {b}");
-    assert!(!b.contains("```\n# heading"), "fence broken: {b}");
-    let script = b.find("<script>").unwrap();
-    let open = b[..script].rfind("```text\n").unwrap();
-    assert!(!b[open + 8..script].contains("```"), "{b}");
-    assert!(b[script..].contains("\n```"), "{b}");
+    for leak in [
+        "owner@example-venue.org",
+        "<script>",
+        "@someone",
+        "whats-on",
+    ] {
+        assert!(!b.contains(leak), "{leak} leaked: {b}");
+    }
     assert!(b.contains("contact request #1"));
     assert_eq!(
         rows(&pool).await,
@@ -275,12 +277,9 @@ async fn files_an_inert_issue_without_the_email_and_dedupes_by_comment() {
     assert_eq!(requests_to(&server, "/issues").await.len(), 1);
     let comments = requests_to(&server, "/issues/77/comments").await;
     assert_eq!(comments.len(), 1);
-    assert!(
-        comments[0]["body"]
-            .as_str()
-            .unwrap()
-            .contains("Again, please.")
-    );
+    let comment = comments[0]["body"].as_str().unwrap();
+    assert!(comment.contains("contact request #2"), "{comment}");
+    assert!(!comment.contains("Again, please."), "{comment}");
     assert_eq!(rows(&pool).await[1].3, Some(77));
     assert_eq!(rows(&pool).await[1].4, "commented");
 

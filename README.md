@@ -433,7 +433,9 @@ cron ─────▶ |  musenmingle-ingest   |        |       musenmingle-api
   `example.org`) and deduped against `events.sources.domain` (409
   `already_covered`) and pending/accepted suggestions (200
   `already_suggested`). New domains get 201 `accepted` and one GitHub issue
-  labelled `new-scraper` from `.github/ISSUE_TEMPLATE/new-scraper.md`; if
+  labelled `new-scraper` from `.github/ISSUE_TEMPLATE/new-scraper.md`
+  (only the domain and site root; the note and full URL stay in the
+  database); if
   GitHub fails the row stays `pending` and the next ingest run files it
   (adopting an open issue with the same title). Invalid input gets 400
   `invalid`. Each client IP (stored only as `sha256(ip + salt)`; IPv6
