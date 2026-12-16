@@ -316,15 +316,48 @@ fn status_claim(text: &str, haystack: &str) -> Option<&'static str> {
         })
 }
 
-/// Capitalised words (3+ characters), normalised: the names a note may
-/// mention. Sentence-initial words count too, so a name cannot hide at the
-/// start of a sentence; an ordinary word there is usually in the event's own
-/// input, and one that isn't only costs a retry.
-fn name_words(text: &str) -> Vec<String> {
-    words(text)
-        .filter(|w| w.chars().count() >= 3 && w.starts_with(char::is_uppercase))
-        .map(normalise_for_match)
-        .collect()
+/// Words that often open a sentence but never name anything.
+const ORDINARY_STARTS: &[&str] = &[
+    "the", "this", "that", "these", "those", "there", "here", "its", "his", "her", "their", "our",
+    "your", "you", "they", "she", "and", "but", "for", "with", "from", "into", "after", "before",
+    "while", "when", "where", "what", "which", "who", "how", "why", "not", "all", "each", "every",
+    "both", "some", "any", "one", "two", "three", "also", "then", "now", "yet", "are", "was",
+    "were", "has", "had", "have", "can", "will", "may",
+];
+
+/// Capitalised words (3+ characters), normalised, each with whether it
+/// opens the text or a sentence: the names a note may mention.
+fn name_words(text: &str) -> Vec<(String, bool)> {
+    let mut out = Vec::new();
+    let mut sentence_start = true;
+    for token in text.split_whitespace() {
+        for (k, w) in words(token).enumerate() {
+            if w.chars().count() >= 3 && w.starts_with(char::is_uppercase) {
+                out.push((normalise_for_match(w), sentence_start && k == 0));
+            }
+        }
+        sentence_start = token
+            .rsplit(char::is_alphanumeric)
+            .next()
+            .is_some_and(|tail| tail.contains(['.', '!', '?']));
+    }
+    out
+}
+
+/// The words of one event's input in a request: all of them, and the
+/// capitalised ones.
+struct InputWords {
+    all: HashSet<String>,
+    names: HashSet<String>,
+}
+
+impl InputWords {
+    fn new(text: &str) -> Self {
+        Self {
+            all: word_set(text),
+            names: name_words(text).into_iter().map(|(w, _)| w).collect(),
+        }
+    }
 }
 
 fn check_text(name: &str, text: &str, max_chars: usize, haystack: &str) -> Result<(), String> {
@@ -354,18 +387,27 @@ fn check_text(name: &str, text: &str, max_chars: usize, haystack: &str) -> Resul
 
 /// Reject a note naming a word that is absent from its own event's input
 /// (`own`) but present in another event's input in the same request
-/// (`others`): text in one listing must not steer another event's note. The
-/// reason never quotes the word, which comes from the other event's text.
-pub fn check_neighbours(
+/// (`others`): text in one listing must not steer another event's note. A
+/// word opening a sentence may be an ordinary one ("Expect", "The"), so it
+/// counts only when another input capitalises it too and it isn't in
+/// [`ORDINARY_STARTS`]. The reason never quotes the word, which comes from
+/// the other event's text.
+fn check_neighbours(
     e: &Enrichment,
-    own: &HashSet<String>,
-    others: &[&HashSet<String>],
+    own: &InputWords,
+    others: &[&InputWords],
 ) -> Result<(), String> {
     for (field, text) in [("whats_cool", &e.whats_cool), ("one_liner", &e.one_liner)] {
         let Some(text) = text else { continue };
-        let foreign = name_words(text)
-            .iter()
-            .any(|w| !own.contains(w) && others.iter().any(|o| o.contains(w)));
+        let foreign = name_words(text).iter().any(|(w, opens_sentence)| {
+            !own.all.contains(w)
+                && if *opens_sentence {
+                    !ORDINARY_STARTS.contains(&w.as_str())
+                        && others.iter().any(|o| o.names.contains(w))
+                } else {
+                    others.iter().any(|o| o.all.contains(w))
+                }
+        });
         if foreign {
             return Err(format!(
                 "{field}: names something from another event in this request, not from this event's input"
@@ -509,7 +551,7 @@ pub fn parse_batch(content: &str, ids: &[String], texts: &[String]) -> BatchOutc
     let Some(results) = parsed.get("results").and_then(Value::as_array) else {
         return fail_all("response has no results array".into());
     };
-    let sets: Vec<HashSet<String>> = texts.iter().map(|t| word_set(t)).collect();
+    let inputs: Vec<InputWords> = texts.iter().map(|t| InputWords::new(t)).collect();
     let mut seen: Vec<Option<Result<Enrichment, String>>> = vec![None; ids.len()];
     for r in results {
         let Some(id) = r.get("id").and_then(Value::as_str) else {
@@ -522,13 +564,13 @@ pub fn parse_batch(content: &str, ids: &[String], texts: &[String]) -> BatchOutc
         seen[i] = Some(match seen[i] {
             Some(_) => Err(format!("duplicate result for id {id}")),
             None => validate(r, &texts[i]).and_then(|(_, e)| {
-                let others: Vec<&HashSet<String>> = sets
+                let others: Vec<&InputWords> = inputs
                     .iter()
                     .enumerate()
                     .filter(|(j, _)| *j != i)
-                    .map(|(_, s)| s)
+                    .map(|(_, w)| w)
                     .collect();
-                check_neighbours(&e, &sets[i], &others).map(|()| e)
+                check_neighbours(&e, &inputs[i], &others).map(|()| e)
             }),
         });
     }
@@ -797,10 +839,43 @@ mod tests {
     }
 
     #[test]
-    fn name_words_include_sentence_starts() {
+    fn ordinary_sentence_starts_are_not_foreign_names() {
+        let ids = vec!["e1".to_string(), "e2".to_string()];
+        let texts = vec![
+            INPUT.to_string(),
+            "Life drawing | Hoxton | The session runs weekly; expect the model to pose twice."
+                .to_string(),
+        ];
+        let mut neighbour = good();
+        neighbour["id"] = json!("e2");
+        neighbour["artists"] = json!([]);
+        neighbour["format_tags"] = json!([]);
+        neighbour["is_opening"] = json!(false);
+        neighbour["opening_evidence"] = json!(null);
+        neighbour["whats_cool"] = json!("Weekly life drawing in Hoxton.");
+        neighbour["one_liner"] = json!("Life drawing");
+        for note in [
+            "The saxophonist mixes spiritual jazz with dub and grime.",
+            "Coiled vessels. Expect slow, careful work.",
+        ] {
+            let e1 = with("whats_cool", json!(note));
+            let content = json!({ "results": [e1, neighbour] }).to_string();
+            let out = parse_batch(&content, &ids, &texts);
+            assert!(out.failed.is_empty(), "{note}: {:?}", out.failed);
+        }
+    }
+
+    #[test]
+    fn name_words_mark_sentence_starts() {
         assert_eq!(
             name_words("Vessels by Odundo. Evil things: Hoxton (\"Kenyan-born\")"),
-            ["vessels", "odundo", "evil", "hoxton", "kenyan"]
+            [
+                ("vessels".to_string(), true),
+                ("odundo".to_string(), false),
+                ("evil".to_string(), true),
+                ("hoxton".to_string(), false),
+                ("kenyan".to_string(), false),
+            ]
         );
     }
 
