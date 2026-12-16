@@ -21,8 +21,8 @@ needed. Each request:
   GitHub issue cap (`FORM_ISSUES_PER_DAY`, default 20); it is filed, oldest
   first, on a later day, and meanwhile the owner gets an ntfy digest once a
   day. Contact requests may use the whole cap but site suggestions only
-  half of it (rounded up), so spam suggestions can't use up venue
-  requests' slots, and the ingest run files pending contact requests
+  half of it (rounded down, so none at a cap of 1), so spam suggestions
+  can't use up venue requests' slots, and the ingest run files pending contact requests
   before pending suggestions.
 
 Spam protection: a honeypot field, a signed form timestamp (submissions
