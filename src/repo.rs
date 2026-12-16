@@ -34,9 +34,11 @@ pub struct SourceRow {
     /// that only lists its next meetup), so the health checker's zero-events
     /// rule does not apply to it.
     pub may_be_empty: bool,
+    /// Human-readable name, shown on pages and in image credits.
+    pub display_name: Option<String>,
 }
 
-const SOURCE_COLS: &str = "id, key, kind, base_url, domain, interval_minutes, enabled, last_run_at, platform, config, may_be_empty";
+const SOURCE_COLS: &str = "id, key, kind, base_url, domain, interval_minutes, enabled, last_run_at, platform, config, may_be_empty, display_name";
 
 /// Enabled sources whose interval has elapsed at `now` (or that never ran).
 pub async fn due_sources(pool: &PgPool, now: DateTime<Utc>) -> sqlx::Result<Vec<SourceRow>> {
@@ -1646,13 +1648,8 @@ async fn source_owns_venue_tx(
     .bind(source_id)
     .fetch_one(&mut **tx)
     .await?;
-    let display_name: Option<String> =
-        sqlx::query_scalar("SELECT display_name FROM events.sources WHERE id = $1")
-            .bind(source_id)
-            .fetch_one(&mut **tx)
-            .await?;
     let mut own = crate::sources::own_venues(&row);
-    own.extend(display_name);
+    own.extend(row.display_name);
     Ok(crate::venues::is_own_venue(
         &venue_resolver(&mut **tx).await?,
         &own,

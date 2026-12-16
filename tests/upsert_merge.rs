@@ -822,7 +822,7 @@ async fn every_venue_site_declares_its_own_venues() {
     let pool = db.migrated_pool().await;
     let rows: Vec<repo::SourceRow> = sqlx::query_as(
         "SELECT id, key, kind, base_url, domain, interval_minutes, enabled, last_run_at,
-                platform, config, may_be_empty
+                platform, config, may_be_empty, display_name
          FROM events.sources WHERE kind = 'scraper' AND platform IS NULL AND enabled
          ORDER BY key",
     )

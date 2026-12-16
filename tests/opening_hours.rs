@@ -372,3 +372,52 @@ async fn structured_hours_fill_the_event_and_its_venue() {
     assert_eq!(by("spec").2, None);
     db.drop_db().await;
 }
+
+/// A listing that joins an event without leading it (#500) still fills
+/// hours the event has none of.
+#[tokio::test]
+async fn a_joining_listing_fills_missing_hours() {
+    let Some(db) = TestDb::create("a_joining_listing_fills_missing_hours").await else {
+        return;
+    };
+    let pool = db.migrated_pool().await;
+    let mut ids = Vec::new();
+    for key in ["hours-first", "hours-joining"] {
+        let src = repo::upsert_source(
+            &pool,
+            key,
+            SourceKind::Scraper,
+            "https://example.org",
+            60,
+            true,
+        )
+        .await
+        .unwrap();
+        ids.push(src.id);
+    }
+    let talk = |description| NewEvent {
+        category: Category::Talk,
+        ..chats_palace("joined", "Somewhere Else", description, true)
+    };
+    ingest(&pool, ids[0], &talk(None)).await;
+    ingest(&pool, ids[1], &talk(Some(TEXT))).await;
+
+    let rows: Vec<(Option<serde_json::Value>, Option<String>)> =
+        sqlx::query_as("SELECT opening_hours, hours_note FROM events.events")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(
+        rows[0].0,
+        Some(serde_json::json!([{"days": [3, 4, 5, 7], "opens": "11:00", "closes": "15:00"}]))
+    );
+    assert!(
+        rows[0]
+            .1
+            .as_deref()
+            .unwrap()
+            .ends_with("Sundays from 11am-3pm.")
+    );
+    db.drop_db().await;
+}
