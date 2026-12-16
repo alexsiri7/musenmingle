@@ -241,6 +241,25 @@ async fn source_id(pool: &PgPool, key: &str) -> i64 {
     repo::source_by_key(pool, key).await.unwrap().unwrap().id
 }
 
+/// A test venue site whose own venue is `venue` (its `display_name`).
+async fn scraper_at(pool: &PgPool, key: &str, venue: &str) -> i64 {
+    let id = repo::upsert_source(
+        pool,
+        key,
+        SourceKind::Scraper,
+        &format!("https://{key}.example"),
+        60,
+        true,
+    )
+    .await
+    .unwrap()
+    .id;
+    repo::set_source_policy(pool, key, Some(venue), repo::SourcePolicy::default())
+        .await
+        .unwrap();
+    id
+}
+
 async fn event_count(pool: &PgPool) -> i64 {
     sqlx::query_scalar("SELECT count(*) FROM events.events")
         .fetch_one(pool)
@@ -319,7 +338,7 @@ async fn fuzzy_merge_is_stable_across_reruns_in_both_orders() {
         };
         let pool = db.migrated_pool().await;
         let tm_src = source_id(&pool, "ticketmaster").await;
-        let sp_src = source_id(&pool, "barbican").await;
+        let sp_src = scraper_at(&pool, "tate-modern", "Tate Modern").await;
         let tm_listing = (tm_src, &tm, raw("tm-kusama"));
         let sp_listing = (sp_src, &sp, raw("sp-kusama"));
         let (first, second) = if tm_first {
@@ -592,7 +611,7 @@ async fn sources_of_the_same_kind_only_fill_gaps() {
         return;
     };
     let pool = db.migrated_pool().await;
-    let sp_src = source_id(&pool, "serpentine-galleries").await;
+    let sp_src = scraper_at(&pool, "whitechapel-mirror", "Whitechapel Gallery").await;
     let wc_src = source_id(&pool, "whitechapel-gallery").await;
     let tm_src = source_id(&pool, "ticketmaster").await;
     let other_api = repo::upsert_source(
@@ -674,6 +693,155 @@ async fn sources_of_the_same_kind_only_fill_gaps() {
             "after {id}"
         );
     }
+
+    pool.close().await;
+    db.drop_db().await;
+}
+
+/// #500: a venue site takes precedence only for events at its own venue,
+/// so a site claiming a neighbouring venue cannot rewrite another venue's
+/// event, nor stop that venue's own site from leading it.
+#[tokio::test]
+async fn a_venue_site_only_takes_precedence_at_its_own_venue() {
+    let Some(db) = TestDb::create("a_venue_site_only_takes_precedence_at_its_own_venue").await
+    else {
+        return;
+    };
+    let pool = db.migrated_pool().await;
+    let api = repo::upsert_source(
+        &pool,
+        "listings-api",
+        SourceKind::Api,
+        "https://api.example",
+        60,
+        true,
+    )
+    .await
+    .unwrap()
+    .id;
+    let elsewhere = scraper_at(&pool, "elsewhere-arts", "Elsewhere Arts").await;
+    let wc_src = source_id(&pool, "whitechapel-gallery").await;
+    let show = |venue: &str, (lat, lng): (f64, f64), starts: &str, image: &str| NewEvent {
+        all_day: true,
+        image_url: Some(image.into()),
+        ..ev(
+            "Cecilia Vicuña: Living Threads",
+            venue,
+            (lat, lng),
+            starts,
+            Some("2026-11-30T00:00:00Z"),
+        )
+    };
+    let listing = |id: &str, hours: &str| RawEvent {
+        payload: serde_json::json!({ "openingHours": hours }),
+        ..raw(id)
+    };
+    let from_api = show(
+        "Whitechapel Gallery",
+        (51.5160, -0.0700),
+        "2026-10-01T23:00:00Z",
+        "https://api.example/a.jpg",
+    );
+    let from_elsewhere = show(
+        "Elsewhere Arts",
+        (51.5165, -0.0700),
+        "2026-10-05T23:00:00Z",
+        "https://elsewhere.example/b.jpg",
+    );
+    let from_wc = show(
+        "Whitechapel Gallery",
+        (51.5160, -0.0700),
+        "2026-10-02T23:00:00Z",
+        "https://whitechapel.example/c.jpg",
+    );
+    let upsert = |src: i64, e: &NewEvent, raw: RawEvent| {
+        let pool = pool.clone();
+        let e = e.clone();
+        async move { repo::upsert_event(&pool, src, &e, &raw).await.unwrap() }
+    };
+    let stored = |id: uuid::Uuid| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query_as::<_, (DateTime<Utc>, Option<String>, Option<serde_json::Value>)>(
+                "SELECT starts_at, image_url, opening_hours FROM events.events WHERE id = $1",
+            )
+            .bind(id)
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+        }
+    };
+
+    let a = upsert(api, &from_api, listing("api", "Mo 10:00-18:00")).await;
+    assert!(a.created);
+    let api_values = stored(a.event_id).await;
+    assert!(api_values.2.is_some());
+
+    // Another site's listing, placed next door, joins the event but only
+    // fills gaps: dates, image and hours stay.
+    let b = upsert(
+        elsewhere,
+        &from_elsewhere,
+        listing("else", "Tu 09:00-10:00"),
+    )
+    .await;
+    assert_eq!(b.event_id, a.event_id);
+    assert_eq!(link_count(&pool, a.event_id).await, 2);
+    assert_eq!(stored(a.event_id).await, api_values);
+
+    // The venue's own site still leads, with the other site linked.
+    let c = upsert(wc_src, &from_wc, listing("wc", "We 11:00-17:00")).await;
+    assert_eq!(c.event_id, a.event_id);
+    let wc_values = stored(a.event_id).await;
+    assert_eq!(wc_values.0, from_wc.starts_at);
+    assert_ne!(wc_values.2, api_values.2);
+
+    // Same result on every run.
+    upsert(api, &from_api, listing("api", "Mo 10:00-18:00")).await;
+    upsert(
+        elsewhere,
+        &from_elsewhere,
+        listing("else", "Tu 09:00-10:00"),
+    )
+    .await;
+    upsert(wc_src, &from_wc, listing("wc", "We 11:00-17:00")).await;
+    assert_eq!(stored(a.event_id).await, wc_values);
+    assert_eq!(event_count(&pool).await, 1);
+
+    pool.close().await;
+    db.drop_db().await;
+}
+
+/// Every key-built venue site declares its own venues, so none silently
+/// loses precedence at home (#500). Promoters and areas have none.
+#[tokio::test]
+async fn every_venue_site_declares_its_own_venues() {
+    let Some(db) = TestDb::create("every_venue_site_declares_its_own_venues").await else {
+        return;
+    };
+    let pool = db.migrated_pool().await;
+    let rows: Vec<repo::SourceRow> = sqlx::query_as(
+        "SELECT id, key, kind, base_url, domain, interval_minutes, enabled, last_run_at,
+                platform, config, may_be_empty, display_name
+         FROM events.sources WHERE kind = 'scraper' AND platform IS NULL AND enabled
+         ORDER BY key",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert!(!rows.is_empty());
+    let undeclared: Vec<&str> = rows
+        .iter()
+        .filter(|r| musenmingle::sources::own_venues(r).is_empty())
+        .map(|r| r.key.as_str())
+        .collect();
+    assert_eq!(
+        undeclared,
+        [
+            musenmingle::sources::clerkenwell_design_week::KEY,
+            musenmingle::sources::nonclassical::KEY
+        ]
+    );
 
     pool.close().await;
     db.drop_db().await;

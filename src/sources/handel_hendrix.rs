@@ -46,6 +46,8 @@ const LISTING_PATH: &str = "/whats-on";
 const SITE_HOST: &str = "handelhendrix.org";
 const EVENT_PREFIX: &str = "/events/";
 const VENUE_NAME: &str = "Handel Hendrix House";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUE_NAME];
 const VENUE_ADDRESS: &str = "25 Brook Street, Mayfair, London W1K 4HB";
 const VENUE_LAT: f64 = 51.512780;
 const VENUE_LNG: f64 = -0.148120;

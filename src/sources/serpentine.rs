@@ -38,6 +38,11 @@ use crate::normalise::{
 };
 
 pub const KEY: &str = "serpentine-galleries";
+const NORTH_GALLERY: &str = "Serpentine North Gallery";
+const PAVILION: &str = "Serpentine Pavilion";
+const SOUTH_GALLERY: &str = "Serpentine South Gallery";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[NORTH_GALLERY, PAVILION, SOUTH_GALLERY];
 /// Upper bound on detail pages fetched per run (≈ 1 min at 1 req / 2 s).
 pub const MAX_DETAIL_PAGES: usize = 30;
 /// Ranges longer than this are ongoing projects, not exhibitions.
@@ -127,14 +132,14 @@ pub fn venue_details(location: &str) -> Option<(&'static str, &'static str, f64,
     // "The Magazine" is the Zaha Hadid building that houses the North Gallery.
     if l.contains("north") || l.contains("sackler") || l.contains("magazine") {
         Some((
-            "Serpentine North Gallery",
+            NORTH_GALLERY,
             "West Carriage Drive, Kensington Gardens, London W2 2AR",
             51.5055,
             -0.1718,
         ))
     } else if l.contains("pavilion") {
         Some((
-            "Serpentine Pavilion",
+            PAVILION,
             "Kensington Gardens, London W2 3XA",
             51.5046,
             -0.1756,
@@ -142,7 +147,7 @@ pub fn venue_details(location: &str) -> Option<(&'static str, &'static str, f64,
     } else if l.contains("serpentine") {
         // "Serpentine South Gallery", and the older "Serpentine Gallery".
         Some((
-            "Serpentine South Gallery",
+            SOUTH_GALLERY,
             "Kensington Gardens, London W2 3XA",
             51.5045,
             -0.1751,

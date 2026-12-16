@@ -42,6 +42,8 @@ pub const MAX_DETAIL_PAGES: usize = 25;
 const LISTING_PATH: &str = "/exhibitions";
 const PREFIX: &str = "/exhibitions/";
 const VENUE_NAME: &str = "Lisson Gallery";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUE_NAME];
 const BELL_STREET: (&str, f64, f64) = ("27 Bell Street, London NW1 5BY", 51.522390, -0.167230);
 const LISSON_STREET: (&str, f64, f64) = ("67 Lisson Street, London NW1 5DA", 51.521900, -0.168310);
 const BOTH_SPACES: &str = "27 Bell Street / 67 Lisson Street, London NW1";

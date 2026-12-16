@@ -233,6 +233,7 @@ mod tests {
             platform: None,
             config: None,
             may_be_empty: false,
+            display_name: None,
         }
     }
 

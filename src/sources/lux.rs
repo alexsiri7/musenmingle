@@ -50,6 +50,8 @@ pub const MAX_DETAIL_PAGES: usize = 20;
 const LISTING_PATH: &str = "/whats-on/";
 const UPCOMING_GRID: &str = ".elementor-widget-loop-grid:not(#event-listings)";
 const VENUE_NAME: &str = "LUX";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUE_NAME];
 const VENUE_ADDRESS: &str = "Waterlow Park Centre, Dartmouth Park Hill, London N19 5JF";
 /// LUX (OSM way 721275319).
 const VENUE_LAT: f64 = 51.5684;

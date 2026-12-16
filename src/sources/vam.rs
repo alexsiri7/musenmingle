@@ -116,6 +116,8 @@ const VENUES: &[(&str, &str, f64, f64)] = &[
         -0.0553,
     ),
 ];
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUES[0].0, VENUES[1].0, VENUES[2].0, VENUES[3].0];
 
 /// Type labels skipped outright.
 const SKIP_TYPES: &[&str] = &["tour", "film", "online", "year course", "drop-in"];
@@ -557,6 +559,11 @@ impl Source for Vam {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_site_is_an_own_venue() {
+        assert_eq!(OWN_VENUES.len(), VENUES.len());
+    }
 
     fn utc(s: &str) -> Option<String> {
         parse_vam_time(s).map(|t| t.to_rfc3339())

@@ -45,6 +45,8 @@ use crate::normalise::{
 pub const KEY: &str = "london-review-bookshop";
 const EVENTS_PATH: &str = "/events";
 const VENUE_NAME: &str = "London Review Bookshop";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUE_NAME];
 const VENUE_ADDRESS: &str = "14 Bury Place, London WC1A 2JL";
 /// The shop's OpenStreetMap location.
 const VENUE_LAT: f64 = 51.5184;

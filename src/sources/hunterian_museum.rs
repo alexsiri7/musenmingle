@@ -49,6 +49,8 @@ const SITE_HOST: &str = "hunterianmuseum.org";
 const EVENT_PREFIX: &str = "/events/";
 const EXHIBITION_PREFIX: &str = "/exhibitions/";
 const VENUE_NAME: &str = "Hunterian Museum";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUE_NAME];
 const VENUE_ADDRESS: &str =
     "Royal College of Surgeons of England, 38–43 Lincoln's Inn Fields, London WC2A 3PE";
 const VENUE_LAT: f64 = 51.515480;

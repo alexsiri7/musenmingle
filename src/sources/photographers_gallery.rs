@@ -52,6 +52,8 @@ pub const MAX_PAGES: usize = 5;
 const LISTING_PATH: &str = "/whats-on";
 const DETAIL_PREFIX: &str = "/whats-on/";
 const VENUE_NAME: &str = "The Photographers' Gallery";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUE_NAME];
 const VENUE_ADDRESS: &str = "16–18 Ramillies Street, London W1F 7LW";
 /// The Soho streets around the gallery where its outdoor displays hang; an
 /// area with no address, mapped to no venue by `events.venue_aliases`.

@@ -178,7 +178,16 @@ async fn image_provenance_follows_the_image_that_wins_the_merge() {
         "https://venue.test",
     )
     .await;
+    repo::set_source_policy(
+        &pool,
+        "some-venue",
+        Some("Venue Test Rooms"),
+        SourcePolicy::default(),
+    )
+    .await
+    .unwrap();
     let mut from_api = event("Shared show", 6);
+    from_api.venue_name = Some("Venue Test Rooms".into());
     from_api.image_url = Some("https://api.test/a.jpg".into());
     let mut from_venue = from_api.clone();
     from_venue.image_url = Some("https://venue.test/v.jpg".into());

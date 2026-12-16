@@ -52,6 +52,8 @@ pub const MAX_WEEKS: usize = 10;
 /// At most this many event pages a run (about 50 shows on 2026-11-09).
 pub const MAX_DETAILS: usize = 70;
 const VENUE_NAME: &str = "606 Club";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUE_NAME];
 const VENUE_ADDRESS: &str = "90 Lots Road, London SW10 0QD";
 
 pub struct Club606 {

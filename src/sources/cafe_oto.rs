@@ -62,6 +62,8 @@ pub const MAX_DETAILS: usize = 15;
 /// robots.txt's `Crawl-delay`, for the fetch timeout.
 const CRAWL_DELAY_SECS: u64 = 10;
 const VENUE_NAME: &str = "Cafe OTO";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUE_NAME];
 const VENUE_ADDRESS: &str = "18–22 Ashwin Street, Dalston, London E8 3DL";
 
 pub struct CafeOto {

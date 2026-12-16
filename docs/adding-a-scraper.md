@@ -17,7 +17,15 @@ ON CONFLICT (key) DO NOTHING;
 `kind` is `scraper` for a venue's own site, `api` for a third-party API and
 `aggregator` for a third-party listing site covering many venues: an
 aggregator never takes precedence in a cross-source merge and pages link to
-the venue's own site before it.
+the venue's own site before it. A venue site takes precedence (dates,
+description, image, hours) only for events at its own venues: declare them as
+`pub const OWN_VENUES: &[&str]` in the module (the venue names your code
+assigns to its own premises, never payload text or other organisations'
+venues) and add its arm to `sources::own_venues`. Platform rows use their
+`config` (`venue`, plus TEC's `own_venues` and Artlogic's `locations` names),
+and the source's `display_name` also counts. Only the same name, or a
+spelling in `events.venue_aliases`, matches an event's venue: list every
+name the site's events use for its premises.
 
 ## Rules (non-negotiable)
 
@@ -106,8 +114,9 @@ curl -A "$UA" -o tests/fixtures/scrapers/<key>/listing.html https://<site>/<even
 # 2. write src/sources/<key>.rs with pure parse_* functions + Source impl
 # 3. write tests/source_<key>.rs (snapshot + wiremock fetch test)
 INSTA_UPDATE=always cargo test --test source_<key>   # then REVIEW the .snap files
-# 4. register in sources::build, add a seed migration (with display_name,
-#    store_description, store_image, policy_note), update README's source list
+# 4. register in sources::build and its OWN_VENUES in sources::own_venues, add
+#    a seed migration (with display_name, store_description, store_image,
+#    policy_note), update README's source list
 # 5. add the new file to qa::code::SOURCE_FILES (a test fails until you do)
 cargo fmt && cargo clippy --all-targets --all-features -- -D warnings && cargo test
 ```
@@ -173,6 +182,7 @@ not code: `events.sources.platform` names the shared implementation
    | `api_path` | `"/wp-json/tribe/events/v1/events"` | `null` reads only the list view |
    | `list_path` | none | list view to read when the API is off |
    | `venue` | none | `{"name", "address"}` for events without a venue; also marks them as in London |
+   | `own_venues` | `[]` | other names of the venues it runs (besides `venue` and `display_name`), where its listings lead merges |
    | `category_map` | `{}` | TEC category slug → category, checked first |
    | `skip_categories` | `[]` | TEC category slugs to skip (films, music, tours, …) |
    | `default_category` | none | category when neither the map nor keywords (title, or for the list view also the description) match |
@@ -321,6 +331,7 @@ The issue template `.github/ISSUE_TEMPLATE/new-scraper.md` contains this list:
 - [ ] Snapshot test of normalised output committed and reviewed
 - [ ] wiremock fetch test (incl. robots.txt) passes
 - [ ] Source registered in `sources::build` + seed migration (new file)
+- [ ] Own venues declared: `OWN_VENUES` + its arm in `sources::own_venues` (platform rows: `config`), every name its events use for its premises
 - [ ] Seed sets `display_name` (shown on pages and in "Image: …" credits)
 - [ ] Venue type: a single-venue source gets its default in `SOURCE_DEFAULTS` (`src/venue_type.rs`); an aggregator's well-known venues can get `events.venues.venue_type` overrides in a new migration
 - [ ] Site's terms of use checked: `store_description` / `store_image` decided (default true only if the terms don't forbid it; restrictive terms → both false, facts + link only) and `policy_note` records the terms URL + date

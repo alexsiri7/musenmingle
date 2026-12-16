@@ -63,6 +63,8 @@ pub const KEY: &str = "gasworks";
 pub const EXHIBITIONS_PATH: &str = "/exhibitions/";
 pub const EVENTS_PATH: &str = "/events/";
 const VENUE_NAME: &str = "Gasworks";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUE_NAME];
 const VENUE_ADDRESS: &str = "155 Vauxhall Street, London SE11 5RH";
 /// At most this many event detail pages a run.
 pub const MAX_DETAILS: usize = 6;

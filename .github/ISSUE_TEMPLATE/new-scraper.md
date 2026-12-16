@@ -36,6 +36,7 @@ Read `docs/adding-a-scraper.md` first. Every box must be ticked before the PR is
 - [ ] Snapshot test of normalised output committed and reviewed
 - [ ] wiremock fetch test (incl. robots.txt) passes
 - [ ] Source registered in `sources::build` + seed migration (new file)
+- [ ] Own venues declared: `OWN_VENUES` + its arm in `sources::own_venues` (platform rows: `config`), every name its events use for its premises
 - [ ] Seed sets `display_name` (shown on pages and in "Image: …" credits)
 - [ ] Venue type: a single-venue source gets its default in `SOURCE_DEFAULTS` (`src/venue_type.rs`); an aggregator's well-known venues can get `events.venues.venue_type` overrides in a new migration
 - [ ] Site's terms of use checked: `store_description` / `store_image` decided (default true only if the terms don't forbid it; restrictive terms → both false, facts + link only) and `policy_note` records the terms URL + date

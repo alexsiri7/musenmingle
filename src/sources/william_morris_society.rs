@@ -54,6 +54,8 @@ use crate::normalise::{
 pub const KEY: &str = "william-morris-society";
 const LISTING_PATH: &str = "/whats-on/";
 const VENUE_NAME: &str = "William Morris Society";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUE_NAME];
 const VENUE_ADDRESS: &str = "Kelmscott House, 26 Upper Mall, Hammersmith, London W6 9TA";
 /// Kelmscott House (OSM way 176677084).
 const VENUE_LAT: f64 = 51.4906;

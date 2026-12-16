@@ -45,6 +45,8 @@ pub const MAX_DETAIL_PAGES: usize = 15;
 const LISTING_PATH: &str = "/";
 const SITE: &str = "https://www.mallgalleries.org.uk";
 const VENUE_NAME: &str = "Mall Galleries";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUE_NAME];
 const VENUE_ADDRESS: &str = "The Mall, London SW1Y 5BD";
 /// Approximate location of the building.
 const VENUE_LAT: f64 = 51.5063;

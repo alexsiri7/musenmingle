@@ -50,6 +50,8 @@ pub const MAX_DETAILS: usize = 40;
 /// page's), hence the slug.
 pub const PROGRAMMES: &[&str] = &["relaxed-programme"];
 const VENUE_NAME: &str = "London Coliseum";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUE_NAME];
 const VENUE_ADDRESS: &str = "St Martin's Lane, London WC2N 4ES";
 
 pub struct EnglishNationalOpera {

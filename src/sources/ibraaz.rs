@@ -51,6 +51,8 @@ pub const MAX_DETAIL_PAGES: usize = 30;
 const LISTING_PATH: &str = "/whats-on/";
 const IMAGE_BASE: &str = "https://ibraaz-website.imgix.net/";
 const VENUE_NAME: &str = "Ibraaz";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUE_NAME];
 const VENUE_ADDRESS: &str = "93 Mortimer Street, London W1W 7SS";
 /// Site category slugs → category, in order of precedence.
 const CATEGORIES: [(&str, Category); 5] = [

@@ -43,6 +43,8 @@ pub const MAX_DETAIL_PAGES: usize = 20;
 const LISTING_PATH: &str = "/exhibitions/";
 const SITE: &str = "https://www.whitechapelgallery.org";
 const VENUE_NAME: &str = "Whitechapel Gallery";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUE_NAME];
 const VENUE_ADDRESS: &str = "77-82 Whitechapel High Street, London E1 7QX";
 /// Approximate location of the building.
 const VENUE_LAT: f64 = 51.5160;

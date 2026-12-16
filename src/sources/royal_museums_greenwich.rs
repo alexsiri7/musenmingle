@@ -70,6 +70,14 @@ const VENUES: [(&str, &str); 5] = [
         "Nelson Mandela Road, Kidbrooke, London SE3 9QS",
     ),
 ];
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[
+    VENUES[0].0,
+    VENUES[1].0,
+    VENUES[2].0,
+    VENUES[3].0,
+    VENUES[4].0,
+];
 
 pub struct RoyalMuseumsGreenwich {
     base_url: Url,
@@ -340,6 +348,11 @@ impl Source for RoyalMuseumsGreenwich {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_site_is_an_own_venue() {
+        assert_eq!(OWN_VENUES.len(), VENUES.len());
+    }
 
     fn d(s: &str) -> NaiveDate {
         NaiveDate::parse_from_str(s, "%Y-%m-%d").unwrap()

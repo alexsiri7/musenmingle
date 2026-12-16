@@ -718,6 +718,7 @@ mod tests {
             platform: None,
             config: None,
             may_be_empty: false,
+            display_name: None,
         };
         let at = chrono::DateTime::parse_from_rfc3339("2026-10-01T06:00:00Z")
             .unwrap()

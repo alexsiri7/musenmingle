@@ -70,6 +70,8 @@ const FEED_PATH: &str = "/api/programmes";
 const FORMAT: &str = "in-the-building";
 const EVENT_PREFIX: &str = "/whats-on/";
 const VENUE_NAME: &str = "Camden Art Centre";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUE_NAME];
 const VENUE_ADDRESS: &str = "Arkwright Road, London NW3 6DG";
 
 pub struct CamdenArtCentre {

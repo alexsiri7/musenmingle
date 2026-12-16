@@ -34,9 +34,11 @@ pub struct SourceRow {
     /// that only lists its next meetup), so the health checker's zero-events
     /// rule does not apply to it.
     pub may_be_empty: bool,
+    /// Human-readable name, shown on pages and in image credits.
+    pub display_name: Option<String>,
 }
 
-const SOURCE_COLS: &str = "id, key, kind, base_url, domain, interval_minutes, enabled, last_run_at, platform, config, may_be_empty";
+const SOURCE_COLS: &str = "id, key, kind, base_url, domain, interval_minutes, enabled, last_run_at, platform, config, may_be_empty, display_name";
 
 /// Enabled sources whose interval has elapsed at `now` (or that never ran).
 pub async fn due_sources(pool: &PgPool, now: DateTime<Utc>) -> sqlx::Result<Vec<SourceRow>> {
@@ -276,9 +278,10 @@ fn bind_event_as<'q, O>(q: PgQueryAs<'q, O>, e: &'q NewEvent) -> PgQueryAs<'q, O
 /// Merge used when a DIFFERENT source reports an event we already have
 /// (`x` is the existing row, `n` the incoming values). Existing values win
 /// and the newcomer only fills gaps, except where the incoming source has
-/// precedence: `$20` (a venue site) wins dates, description and image; `$21`
-/// (an API) wins price and URL. Tags are unioned. The `ends_at` guards keep
-/// `events_ends_after_start` true when fuzzy-merged start dates differ.
+/// precedence: `$20` (the venue's own site, for an event at its own venue)
+/// wins dates, description and image; `$21` (an API) wins price and URL.
+/// Tags are unioned. The `ends_at` guards keep `events_ends_after_start`
+/// true when fuzzy-merged start dates differ.
 const MERGE: &str = "
     description = CASE WHEN $20::bool THEN COALESCE(n.description, x.description)
                        ELSE COALESCE(x.description, n.description) END,
@@ -1020,30 +1023,41 @@ async fn upsert_event_tx(
         None => false,
     };
 
-    let outcome = if let Some(target) = force {
+    // `leads`: the listing's values lead the row (it created or refreshed
+    // it, or took precedence in the merge), so its hours replace the row's.
+    let (outcome, leads) = if let Some(target) = force {
         tracing::info!(
             event_id = %target,
             source_id,
             source_event_id = %raw.source_event_id,
             "force merge"
         );
-        merge_into(tx, target, source_id, &ev).await?;
-        UpsertOutcome {
-            event_id: target,
-            created: false,
-        }
+        let leads = merge_into(tx, target, source_id, &ev).await?;
+        (
+            UpsertOutcome {
+                event_id: target,
+                created: false,
+            },
+            leads,
+        )
     } else if let Some(l) = linked_ok.filter(|l| !shared && holder.is_none_or(|h| h == *l)) {
         refresh(tx, l, source_id, &ev).await?;
-        UpsertOutcome {
-            event_id: l,
-            created: false,
-        }
+        (
+            UpsertOutcome {
+                event_id: l,
+                created: false,
+            },
+            true,
+        )
     } else if let Some(target) = linked_ok.filter(|l| holder == Some(*l)).or(holder) {
-        merge_into(tx, target, source_id, &ev).await?;
-        UpsertOutcome {
-            event_id: target,
-            created: false,
-        }
+        let leads = merge_into(tx, target, source_id, &ev).await?;
+        (
+            UpsertOutcome {
+                event_id: target,
+                created: false,
+            },
+            leads,
+        )
     } else {
         let incoming = MatchInput::from(&ev);
         let mut matches: Vec<(CandidateRow, TitleScore)> =
@@ -1065,11 +1079,14 @@ async fn upsert_event_tx(
         let stay = linked_ok.filter(|l| matches.iter().any(|(c, _)| c.id == *l));
         if let Some(l) = stay {
             tracing::debug!(event_id = %l, source_id, "fuzzy match keeps listing in place");
-            merge_into(tx, l, source_id, &ev).await?;
-            UpsertOutcome {
-                event_id: l,
-                created: false,
-            }
+            let leads = merge_into(tx, l, source_id, &ev).await?;
+            (
+                UpsertOutcome {
+                    event_id: l,
+                    created: false,
+                },
+                leads,
+            )
         } else if let Some((c, score)) = matches.first() {
             tracing::info!(
                 event_id = %c.id,
@@ -1081,11 +1098,14 @@ async fn upsert_event_tx(
                 dice = score.dice,
                 "fuzzy merge"
             );
-            merge_into(tx, c.id, source_id, &ev).await?;
-            UpsertOutcome {
-                event_id: c.id,
-                created: false,
-            }
+            let leads = merge_into(tx, c.id, source_id, &ev).await?;
+            (
+                UpsertOutcome {
+                    event_id: c.id,
+                    created: false,
+                },
+                leads,
+            )
         } else {
             let (id,): (Uuid,) = bind_event_as(
                 sqlx::query_as(AssertSqlSafe(format!("{EVENT_INSERT} RETURNING id"))),
@@ -1095,10 +1115,13 @@ async fn upsert_event_tx(
             .await?;
             set_sessions(tx, id, &ev).await?;
             set_image_source(tx, id, source_id, &ev, None).await?;
-            UpsertOutcome {
-                event_id: id,
-                created: true,
-            }
+            (
+                UpsertOutcome {
+                    event_id: id,
+                    created: true,
+                },
+                true,
+            )
         }
     };
 
@@ -1129,7 +1152,7 @@ async fn upsert_event_tx(
         .execute(&mut **tx)
         .await?;
     }
-    set_hours_tx(tx, outcome.event_id, event, raw, policy).await?;
+    set_hours_tx(tx, outcome.event_id, source_id, leads, event, raw, policy).await?;
     set_borough_tx(tx, outcome.event_id).await?;
     let page = set_page_text_hash_tx(tx, outcome.event_id, event, &ev, policy).await?;
     Ok((outcome, page))
@@ -1226,22 +1249,29 @@ pub async fn sync_boroughs(pool: &PgPool) -> sqlx::Result<u64> {
 /// exhibition that has none. Hours only apply to all-day events running
 /// more than one day (the row's final dates, after merging), and are
 /// cleared otherwise, so "doors 7pm" on a talk never becomes a schedule.
-/// The listing's own wording (`hours_note`) is kept only when the source's
-/// policy lets us keep its description.
+/// The listing's hours replace the event's only when it `leads` the row
+/// (it created or refreshed it, or took precedence in the merge); otherwise
+/// they only fill a gap. The listing's own wording (`hours_note`) is kept
+/// only when the source's policy lets us keep its description.
 ///
 /// Structured hours on the payload's `location` are the venue's: they fill
-/// the matching `events.venues` row's hours when it has none
-/// ([`set_venue_hours_tx`]) and serve as the venue fallback here.
+/// the matching `events.venues` row's hours when it has none and the
+/// listing's venue is the source's own ([`set_venue_hours_tx`]), and serve
+/// as the venue fallback here.
 async fn set_hours_tx(
     tx: &mut Transaction<'_, Postgres>,
     event_id: Uuid,
+    source_id: i64,
+    leads: bool,
     event: &NewEvent,
     raw: &RawEvent,
     policy: SourcePolicy,
 ) -> sqlx::Result<()> {
     let structured = crate::hours::from_payload(&raw.payload);
     if let Some(h) = &structured.venue {
-        set_venue_hours_tx(tx, event.venue_name.as_deref(), h, raw).await?;
+        if source_owns_venue_tx(tx, source_id, event.venue_name.as_deref()).await? {
+            set_venue_hours_tx(tx, event.venue_name.as_deref(), h, raw).await?;
+        }
     }
     let parsed = match structured.event {
         Some(hours) => Some(crate::hours::ParsedHours { hours, note: None }),
@@ -1266,13 +1296,14 @@ async fn set_hours_tx(
             opening_hours = CASE WHEN NOT e.all_day OR e.ends_at IS NULL OR e.ends_at <= e.starts_at
                                       OR e.sessions IS NOT NULL
                                  THEN NULL
-                                 ELSE COALESCE($2::jsonb, e.opening_hours,
+                                 ELSE COALESCE(CASE WHEN $5 THEN $2::jsonb END, e.opening_hours,
+                                               $2::jsonb,
                                                CASE WHEN e.category = 'exhibition' THEN $4::jsonb END)
                             END,
             hours_note    = CASE WHEN NOT e.all_day OR e.ends_at IS NULL OR e.ends_at <= e.starts_at
                                       OR e.sessions IS NOT NULL
                                  THEN NULL
-                                 WHEN $2::jsonb IS NOT NULL THEN $3
+                                 WHEN $2::jsonb IS NOT NULL AND ($5 OR e.opening_hours IS NULL) THEN $3
                                  ELSE e.hours_note
                             END
          WHERE e.id = $1
@@ -1282,6 +1313,7 @@ async fn set_hours_tx(
     .bind(hours)
     .bind(note)
     .bind(venue)
+    .bind(leads)
     .execute(&mut **tx)
     .await?;
     Ok(())
@@ -1289,8 +1321,9 @@ async fn set_hours_tx(
 
 /// Give the venue a listing names the hours its structured data states
 /// (#206), when the venue has none yet (hand-seeded `events.venue_hours`
-/// and earlier values win). A venue not created yet gets them on a later
-/// run, after `sync_venues` has made its row.
+/// and earlier values win). Only called for the venue's own site
+/// ([`set_hours_tx`]). A venue not created yet gets them on a later run,
+/// after `sync_venues` has made its row.
 async fn set_venue_hours_tx(
     tx: &mut Transaction<'_, Postgres>,
     venue: Option<&str>,
@@ -1524,15 +1557,16 @@ async fn set_image_source(
 }
 
 /// Merge `event` from `source_id` into event `id` with [`MERGE`], deciding
-/// the precedence flags from the source kinds linked to `id`. A source only
-/// takes precedence while it is the sole linked source of its kind, so two
-/// venue sites (or two APIs) never overwrite each other on alternate runs.
+/// the precedence flags from the source kinds linked to `id`. A venue site
+/// takes precedence only for an event at its own venue ([`site_leads_tx`]);
+/// an API only while it is the sole linked API, so two never overwrite each
+/// other on alternate runs. Returns whether the venue site took precedence.
 async fn merge_into(
     tx: &mut Transaction<'_, Postgres>,
     id: Uuid,
     source_id: i64,
     event: &NewEvent,
-) -> sqlx::Result<()> {
+) -> sqlx::Result<bool> {
     let (kind, other_same_kind): (SourceKind, bool) = sqlx::query_as(
         "SELECT s.kind, EXISTS (SELECT 1 FROM events.event_sources es
                                 JOIN events.sources o ON o.id = es.source_id
@@ -1545,7 +1579,7 @@ async fn merge_into(
     .fetch_one(&mut **tx)
     .await?;
     let (site_wins, api_wins) = match kind {
-        SourceKind::Scraper => (!other_same_kind, false),
+        SourceKind::Scraper => (site_leads_tx(tx, id, source_id).await?, false),
         SourceKind::Api => (false, !other_same_kind),
         SourceKind::Aggregator => (false, false),
     };
@@ -1561,7 +1595,66 @@ async fn merge_into(
     if site_wins {
         set_sessions(tx, id, event).await?;
     }
-    set_image_source(tx, id, source_id, event, prior.as_deref()).await
+    set_image_source(tx, id, source_id, event, prior.as_deref()).await?;
+    Ok(site_wins)
+}
+
+/// Whether venue site `source_id` leads event `id`: the event's stored
+/// venue is one of the site's own ([`source_owns_venue_tx`]), and no other
+/// linked venue site also owns it, so a site cannot take over another
+/// venue's event and two owners never overwrite each other on alternate
+/// runs.
+async fn site_leads_tx(
+    tx: &mut Transaction<'_, Postgres>,
+    id: Uuid,
+    source_id: i64,
+) -> sqlx::Result<bool> {
+    let venue: Option<String> =
+        sqlx::query_scalar("SELECT venue_name FROM events.events WHERE id = $1")
+            .bind(id)
+            .fetch_one(&mut **tx)
+            .await?;
+    if !source_owns_venue_tx(tx, source_id, venue.as_deref()).await? {
+        return Ok(false);
+    }
+    let others: Vec<i64> = sqlx::query_scalar(
+        "SELECT DISTINCT es.source_id FROM events.event_sources es
+         JOIN events.sources o ON o.id = es.source_id
+         WHERE es.event_id = $1 AND es.source_id <> $2 AND o.kind = 'scraper'",
+    )
+    .bind(id)
+    .bind(source_id)
+    .fetch_all(&mut **tx)
+    .await?;
+    for other in others {
+        if source_owns_venue_tx(tx, other, venue.as_deref()).await? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// Whether `venue` is one of the source's own venues: those its code and
+/// config declare ([`crate::sources::own_venues`]) and its `display_name`,
+/// both set by us, never by what it scrapes.
+async fn source_owns_venue_tx(
+    tx: &mut Transaction<'_, Postgres>,
+    source_id: i64,
+    venue: Option<&str>,
+) -> sqlx::Result<bool> {
+    let row: SourceRow = sqlx::query_as(AssertSqlSafe(format!(
+        "SELECT {SOURCE_COLS} FROM events.sources WHERE id = $1"
+    )))
+    .bind(source_id)
+    .fetch_one(&mut **tx)
+    .await?;
+    let mut own = crate::sources::own_venues(&row);
+    own.extend(row.display_name);
+    Ok(crate::venues::is_own_venue(
+        &venue_resolver(&mut **tx).await?,
+        &own,
+        venue,
+    ))
 }
 
 /// A stored event.

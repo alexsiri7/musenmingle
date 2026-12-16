@@ -48,6 +48,8 @@ pub const KEY: &str = "the-old-church";
 const LISTING_PATH: &str = "/whats-on";
 const EVENT_PATH: &str = "/event-details/";
 const VENUE: &str = "The Old Church";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUE];
 /// Wix's app definition id for Wix Events, the key of its widgets' data.
 const WIX_EVENTS_APP: &str = "140603ad-af8d-84a5-2c80-a0f60cb47351";
 /// Wix's `status` of a cancelled event.

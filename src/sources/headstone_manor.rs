@@ -68,6 +68,8 @@ pub const MAX_DETAIL_PAGES: usize = 30;
 const LISTING_PATH: &str = "/whats-on/";
 const SITE: &str = "https://headstonemanor.org";
 const VENUE_NAME: &str = "Headstone Manor & Museum";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUE_NAME];
 const VENUE_ADDRESS: &str = "Headstone Recreation Ground, Pinner View, Harrow HA2 6PX";
 /// Headstone Manor (OSM way 559262688).
 const VENUE_LAT: f64 = 51.5947;

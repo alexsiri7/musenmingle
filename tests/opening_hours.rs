@@ -250,26 +250,41 @@ async fn hours_are_stored_inherited_and_filtered_on() {
 
 /// Structured schema.org hours in a listing's payload (#206): the event's
 /// own spec wins over its text; its `location`'s hours are the venue's,
-/// filling `events.venues.opening_hours` (never overwriting) and serving as
-/// the exhibition's fallback.
+/// filling `events.venues.opening_hours` (never overwriting, and only from
+/// the venue's own site, #500) and serving as the exhibition's fallback.
 #[tokio::test]
 async fn structured_hours_fill_the_event_and_its_venue() {
     let Some(db) = TestDb::create("structured_hours_fill_the_event_and_its_venue").await else {
         return;
     };
     let pool = db.migrated_pool().await;
-    let src = repo::upsert_source(
+    let source = |key: &'static str| {
+        let pool = pool.clone();
+        async move {
+            repo::upsert_source(
+                &pool,
+                key,
+                SourceKind::Scraper,
+                "https://example.org",
+                60,
+                true,
+            )
+            .await
+            .unwrap()
+            .id
+        }
+    };
+    let src = source("hours-structured").await;
+    repo::set_source_policy(
         &pool,
         "hours-structured",
-        SourceKind::Scraper,
-        "https://example.org",
-        60,
-        true,
+        Some("Rivington Place"),
+        repo::SourcePolicy::default(),
     )
     .await
-    .unwrap()
-    .id;
-    let upsert = |e: NewEvent, payload: serde_json::Value| {
+    .unwrap();
+    let foreign = source("hours-foreign").await;
+    let upsert_from = |src: i64, e: NewEvent, payload: serde_json::Value| {
         let pool = pool.clone();
         async move {
             let raw = RawEvent {
@@ -280,6 +295,7 @@ async fn structured_hours_fill_the_event_and_its_venue() {
             repo::upsert_event(&pool, src, &e, &raw).await.unwrap();
         }
     };
+    let upsert = |e: NewEvent, payload: serde_json::Value| upsert_from(src, e, payload);
     let place = serde_json::json!({
         "@type": "ExhibitionEvent",
         "location": {"@type": "Place", "name": "Rivington Place",
@@ -310,6 +326,15 @@ async fn structured_hours_fill_the_event_and_its_venue() {
         .await
         .unwrap()
     };
+    assert_eq!(venue_hours().await.0, None);
+    // Another site's listing at the venue does not set its hours.
+    let wrong = serde_json::json!({"location": {"openingHours": "Mo 09:00-10:00"}});
+    upsert_from(
+        foreign,
+        chats_palace("foreign", "Rivington Place", None, true),
+        wrong,
+    )
+    .await;
     assert_eq!(venue_hours().await.0, None);
     // The next run's listing fills the venue's hours.
     upsert(
@@ -345,5 +370,54 @@ async fn structured_hours_fill_the_event_and_its_venue() {
         Some(serde_json::json!([{"days": [1, 2], "opens": "09:00", "closes": "12:00"}]))
     );
     assert_eq!(by("spec").2, None);
+    db.drop_db().await;
+}
+
+/// A listing that joins an event without leading it (#500) still fills
+/// hours the event has none of.
+#[tokio::test]
+async fn a_joining_listing_fills_missing_hours() {
+    let Some(db) = TestDb::create("a_joining_listing_fills_missing_hours").await else {
+        return;
+    };
+    let pool = db.migrated_pool().await;
+    let mut ids = Vec::new();
+    for key in ["hours-first", "hours-joining"] {
+        let src = repo::upsert_source(
+            &pool,
+            key,
+            SourceKind::Scraper,
+            "https://example.org",
+            60,
+            true,
+        )
+        .await
+        .unwrap();
+        ids.push(src.id);
+    }
+    let talk = |description| NewEvent {
+        category: Category::Talk,
+        ..chats_palace("joined", "Somewhere Else", description, true)
+    };
+    ingest(&pool, ids[0], &talk(None)).await;
+    ingest(&pool, ids[1], &talk(Some(TEXT))).await;
+
+    let rows: Vec<(Option<serde_json::Value>, Option<String>)> =
+        sqlx::query_as("SELECT opening_hours, hours_note FROM events.events")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(
+        rows[0].0,
+        Some(serde_json::json!([{"days": [3, 4, 5, 7], "opens": "11:00", "closes": "15:00"}]))
+    );
+    assert!(
+        rows[0]
+            .1
+            .as_deref()
+            .unwrap()
+            .ends_with("Sundays from 11am-3pm.")
+    );
     db.drop_db().await;
 }

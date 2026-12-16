@@ -110,6 +110,11 @@ pub struct TecConfig {
     /// Where events without a venue take place.
     #[serde(default)]
     pub venue: Option<DefaultVenue>,
+    /// Other names of the venues the organisation runs, besides `venue`
+    /// and its `display_name`: its listings there lead merges
+    /// (`sources::own_venues`). Never read from its pages.
+    #[serde(default)]
+    pub own_venues: Vec<String>,
     /// TEC category slug → category, checked before keyword matching.
     #[serde(default)]
     pub category_map: BTreeMap<String, Category>,

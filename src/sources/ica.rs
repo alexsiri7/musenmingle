@@ -78,6 +78,8 @@ pub const TALKS_PATH: &str = "/talks";
 pub const EXHIBITIONS_PATH: &str = "/exhibitions";
 pub const LIVE_PATH: &str = "/live";
 const VENUE_NAME: &str = "ICA";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUE_NAME];
 const VENUE_ADDRESS: &str = "The Mall, London SW1Y 5AH";
 /// `/talks` tabs whose cards are participant programmes, not events.
 const PROGRAMME_TABS: [&str; 2] = ["residencies", "youth-programme"];

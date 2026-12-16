@@ -58,6 +58,8 @@ pub const MAX_RANGE_DAYS: i64 = 366;
 const LISTING_PATH: &str = "/whats-on";
 const SITE: &str = "https://www.somersethouse.org.uk";
 const VENUE_NAME: &str = "Somerset House";
+/// The venues this site speaks for (`sources::own_venues`).
+pub const OWN_VENUES: &[&str] = &[VENUE_NAME];
 const VENUE_ADDRESS: &str = "Strand, London WC2R 1LA";
 const VENUE_OUTWARD_CODE: &str = "WC2R";
 const VENUE_LAT: f64 = 51.5110;
