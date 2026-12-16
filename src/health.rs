@@ -35,7 +35,7 @@ use serde::Serialize;
 use sqlx::PgPool;
 use tokio::sync::Mutex;
 
-use crate::github::{IssueFiler, IssueRef};
+use crate::github::{IssueFiler, IssueRef, code_cell};
 use crate::repo::{self, RunRow, SourceRow};
 
 pub const LABEL: &str = "scraper-broken";
@@ -234,10 +234,8 @@ fn runs_table(runs: &[RunRow]) -> String {
         let summary = r
             .error_summary
             .as_deref()
-            .unwrap_or("")
-            .replace('|', "\\|")
-            .replace('\n', " ");
-        let summary: String = summary.chars().take(200).collect();
+            .map(code_cell)
+            .unwrap_or_default();
         s.push_str(&format!(
             "| {} | {} | {} | {} | {} ms | {} |\n",
             r.started_at.format("%Y-%m-%d %H:%M"),
@@ -704,5 +702,54 @@ mod tests {
             "found 3 events, 70% below the trailing average of 10.0"
         );
         assert_eq!(issue_title("ticketmaster"), "Scraper broken: ticketmaster");
+    }
+
+    #[test]
+    fn error_summaries_are_inert_single_line_cells() {
+        let source = SourceRow {
+            id: 1,
+            key: "fake".into(),
+            kind: crate::model::SourceKind::Scraper,
+            base_url: "https://venue.test".into(),
+            domain: "venue.test".into(),
+            interval_minutes: 1440,
+            enabled: true,
+            last_run_at: None,
+            platform: None,
+            config: None,
+            may_be_empty: false,
+        };
+        let at = chrono::DateTime::parse_from_rfc3339("2026-10-01T06:00:00Z")
+            .unwrap()
+            .to_utc();
+        let run = |error_summary: Option<&str>| RunRow {
+            id: 1,
+            source_id: 1,
+            started_at: at,
+            finished_at: at,
+            duration_ms: 5,
+            events_found: 0,
+            errors: 1,
+            error_summary: error_summary.map(str::to_string),
+            ok: true,
+        };
+        let body = issue_body(
+            &source,
+            &[Trip::ConsecutiveErrors { runs: 2 }],
+            &[
+                run(Some(
+                    "normalise x: bad\r\n@someone see https://evil.test/a | `b`",
+                )),
+                run(None),
+            ],
+        );
+        assert!(
+            body.contains(
+                "| 1 | 5 ms | `normalise x: bad  @someone see https://evil.test/a \\| 'b'` |\n"
+            ),
+            "{body}"
+        );
+        assert!(body.contains("| 1 | 5 ms |  |\n"), "{body}");
+        assert!(!body.contains('\r'));
     }
 }

@@ -693,7 +693,7 @@ it. `src/qa/` looks for it in three layers:
 3. **Issues** (`qa::issue`): wrong fields or missed events open **one**
    `scraper-broken` issue per source titled `Scraper check: <key> — …`
    (deduped via `events.qa_issues` and the title prefix), with the page
-   URLs, a table of stored value / page says / quote, and the regression
+   URLs, a table of stored value / quote from the page, and the regression
    fixture to add (see `docs/adding-a-scraper.md`). Later checks comment on
    it; a clean check closes it.
 

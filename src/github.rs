@@ -145,3 +145,42 @@ impl IssueFiler for GitHubIssueFiler {
         Ok(())
     }
 }
+
+/// A Markdown table cell from third-party text: one line, no pipes or
+/// backticks, at most 160 characters.
+pub fn table_cell(s: &str) -> String {
+    let flat: String = s
+        .chars()
+        .map(|c| match c {
+            '\n' | '\r' => ' ',
+            '`' => '\'',
+            c => c,
+        })
+        .collect();
+    let flat = flat.trim();
+    let cut: String = if flat.chars().count() > 160 {
+        flat.chars().take(159).collect::<String>() + "…"
+    } else {
+        flat.to_string()
+    };
+    cut.replace('|', "\\|")
+}
+
+/// A [`table_cell`] in backticks, so `@mentions`, `#123` and links stay inert.
+pub fn code_cell(s: &str) -> String {
+    format!("`{}`", table_cell(s))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cells_are_inert_single_lines() {
+        assert_eq!(table_cell("a|b\n`c`"), "a\\|b 'c'");
+        assert_eq!(code_cell("a\r\nb @x"), "`a  b @x`");
+        let long = "x".repeat(200);
+        assert_eq!(table_cell(&long).chars().count(), 160);
+        assert!(table_cell(&long).ends_with('…'));
+    }
+}

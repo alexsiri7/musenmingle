@@ -366,7 +366,8 @@ async fn first_check_files_one_issue_and_never_changes_events() {
     );
     assert!(text.contains("tests/fixtures/scrapers/fake/qa-2026-10-01.html"));
     assert!(text.contains(&format!("{}/e/1", env.venue.uri())));
-    assert!(text.contains("| `Print Fair` |"));
+    assert!(text.contains("| `Print Fair — 20 November` |"), "{text}");
+    assert!(!text.contains("12 November 2026, 20:00"), "{text}");
     assert!(!text.contains("<h1>"), "{text}");
 
     // The AI never supplies data.
