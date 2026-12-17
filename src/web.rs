@@ -3287,13 +3287,16 @@ async fn about() -> Response {
                             "If you suggest a venue, we store the website address and your note, "
                             "plus a salted hash of your IP address (not the address itself) to stop spam. "
                             "Only the site's name goes into our project's issue tracker so we can review "
-                            "it; your note stays in our database."
+                            "it; your note stays in our database. We delete your note and the IP hash "
+                            (repo::FORM_DATA_RETENTION_DAYS) " days after you send them."
                         }
                         li {
                             "If you use the contact form, we keep what you send and a salted IP hash in our "
                             "database. Our issue tracker only gets the site's domain and what kind "
                             "of request it is, so we can act on it; your message and any email address "
-                            "stay in our database, and an email address is only used to reply."
+                            "stay in our database, and an email address is only used to reply. We delete "
+                            "the whole request, email address included, " (repo::FORM_DATA_RETENTION_DAYS)
+                            " days after it reaches us."
                         }
                         li {
                             "Nothing about you is sent to AI services: the AI features only ever see "

@@ -3293,6 +3293,43 @@ pub async fn held_form_counts(pool: &PgPool) -> sqlx::Result<(i64, i64)> {
     .await
 }
 
+/// Days a contact request, and a site suggestion's note and IP hash, are kept
+/// after they reach us (stated on `/about#your-data`).
+pub const FORM_DATA_RETENTION_DAYS: i64 = 90;
+
+/// What [`purge_form_submissions`] changed.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct FormPurge {
+    pub contact_requests_deleted: u64,
+    pub suggestions_cleared: u64,
+}
+
+/// Delete contact requests older than [`FORM_DATA_RETENTION_DAYS`] and clear
+/// older site suggestions' note and IP hash (idempotent; run by every ingest
+/// tick). Suggestion rows themselves stay: their `(domain)` index is what
+/// keeps a site from being queued twice.
+pub async fn purge_form_submissions(pool: &PgPool, now: DateTime<Utc>) -> sqlx::Result<FormPurge> {
+    let cutoff = now - chrono::Duration::days(FORM_DATA_RETENTION_DAYS);
+    let contact_requests_deleted =
+        sqlx::query("DELETE FROM events.contact_requests WHERE created_at < $1")
+            .bind(cutoff)
+            .execute(pool)
+            .await?
+            .rows_affected();
+    let suggestions_cleared = sqlx::query(
+        "UPDATE events.site_suggestions SET note = NULL, submitter_ip_hash = NULL
+         WHERE created_at < $1 AND (note IS NOT NULL OR submitter_ip_hash IS NOT NULL)",
+    )
+    .bind(cutoff)
+    .execute(pool)
+    .await?
+    .rows_affected();
+    Ok(FormPurge {
+        contact_requests_deleted,
+        suggestions_cleared,
+    })
+}
+
 // ------------------------------------------------------------ content policy
 
 /// What [`enforce_content_policy`] changed.

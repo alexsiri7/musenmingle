@@ -20,7 +20,9 @@
 //!    embedding pass within its spend caps (`crate::enrich`);
 //! 7. file GitHub issues for contact requests and site suggestions the API
 //!    left pending, in that order, within the forms' daily cap, and send the owner's daily
-//!    digest while the cap holds some back (`crate::issue_cap`).
+//!    digest while the cap holds some back (`crate::issue_cap`), then delete
+//!    contact requests and clear suggestions' notes and IP hashes older than
+//!    `repo::FORM_DATA_RETENTION_DAYS` (`repo::purge_form_submissions`).
 
 use std::time::Duration;
 
@@ -287,6 +289,15 @@ impl Runner {
             tracing::warn!(
                 "no GitHub filer configured; pending site suggestions and contact requests will not be filed"
             );
+        }
+        match repo::purge_form_submissions(&self.pool, now).await {
+            Ok(r) if r == repo::FormPurge::default() => {}
+            Ok(r) => tracing::info!(
+                contact_requests = r.contact_requests_deleted,
+                suggestions = r.suggestions_cleared,
+                "expired form data purged"
+            ),
+            Err(e) => tracing::error!(error = %e, "purging expired form data failed"),
         }
         // Venues first: it fills events' missing coordinates, which the
         // borough sync then reads.

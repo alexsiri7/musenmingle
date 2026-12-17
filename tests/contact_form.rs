@@ -16,6 +16,7 @@ use musenmingle::api::ApiSettings;
 use musenmingle::config::SuggestionConfig;
 use musenmingle::contact;
 use musenmingle::github::{GitHubIssueFiler, IssueFiler};
+use musenmingle::repo;
 use musenmingle::suggestions::{IpHashTable, Suggestions, ip_hash};
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -557,6 +558,139 @@ async fn spam_suggestions_leave_contact_requests_a_share_of_the_cap() {
     let r = rows(&pool).await;
     assert_eq!((r[0].4.as_str(), r[0].3), ("filed", Some(5)), "{r:?}");
     assert_eq!(requests_to(&server, "/issues").await.len(), 2);
+    pool.close().await;
+    db.drop_db().await;
+}
+
+#[tokio::test]
+async fn expired_form_data_is_purged() {
+    let Some(db) = TestDb::create("form_data_purge").await else {
+        return;
+    };
+    let pool = db.migrated_pool().await;
+    let now = Utc::now();
+    let old = now - Duration::days(91);
+    let recent = now - Duration::days(89);
+    for (domain, status, at) in [
+        ("old-filed.org", "filed", old),
+        ("old-pending.org", "pending_issue", old),
+        ("recent.org", "filed", recent),
+    ] {
+        sqlx::query(
+            "INSERT INTO events.contact_requests
+                 (request_type, url, domain, details, reply_email, ip_hash, created_at, status)
+             VALUES ('other', 'https://' || $1, $1, 'please', 'me@example.org', 'hash', $2, $3)",
+        )
+        .bind(domain)
+        .bind(at)
+        .bind(status)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+    for (domain, status, issue, note, at) in [
+        (
+            "old-accepted.org",
+            "accepted",
+            Some(7_i64),
+            Some("a note"),
+            old,
+        ),
+        ("old-duplicate.org", "duplicate", None, None, old),
+        ("fresh.org", "pending", None, Some("fresh note"), recent),
+    ] {
+        sqlx::query(
+            "INSERT INTO events.site_suggestions
+                 (url, domain, submitter_ip_hash, status, github_issue_number, note, created_at)
+             VALUES ('https://' || $1, $1, 'hash', $2, $3, $4, $5)",
+        )
+        .bind(domain)
+        .bind(status)
+        .bind(issue)
+        .bind(note)
+        .bind(at)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+
+    let purged = repo::purge_form_submissions(&pool, now).await.unwrap();
+    assert_eq!(
+        purged,
+        repo::FormPurge {
+            contact_requests_deleted: 2,
+            suggestions_cleared: 2,
+        }
+    );
+    let contacts: Vec<(String, Option<String>)> =
+        sqlx::query_as("SELECT domain, reply_email FROM events.contact_requests")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        contacts,
+        [("recent.org".to_string(), Some("me@example.org".to_string()))]
+    );
+    type Suggestion = (
+        String,
+        String,
+        String,
+        Option<i64>,
+        Option<String>,
+        Option<String>,
+    );
+    let suggestions: Vec<Suggestion> = sqlx::query_as(
+        "SELECT url, domain, status, github_issue_number, note, submitter_ip_hash
+         FROM events.site_suggestions ORDER BY id",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    let s =
+        |url: &str, domain: &str, status: &str, issue, note: Option<&str>, hash: Option<&str>| {
+            (
+                url.to_string(),
+                domain.to_string(),
+                status.to_string(),
+                issue,
+                note.map(str::to_string),
+                hash.map(str::to_string),
+            )
+        };
+    assert_eq!(
+        suggestions,
+        [
+            s(
+                "https://old-accepted.org",
+                "old-accepted.org",
+                "accepted",
+                Some(7),
+                None,
+                None
+            ),
+            s(
+                "https://old-duplicate.org",
+                "old-duplicate.org",
+                "duplicate",
+                None,
+                None,
+                None
+            ),
+            s(
+                "https://fresh.org",
+                "fresh.org",
+                "pending",
+                None,
+                Some("fresh note"),
+                Some("hash")
+            ),
+        ]
+    );
+
+    assert_eq!(
+        repo::purge_form_submissions(&pool, now).await.unwrap(),
+        repo::FormPurge::default()
+    );
     pool.close().await;
     db.drop_db().await;
 }
