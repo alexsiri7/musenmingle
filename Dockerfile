@@ -19,7 +19,8 @@ COPY static ./static
 # Tests reference fixtures via include_bytes! only under #[cfg(test)], so
 # they are not needed for a release build.
 RUN cargo build --release --locked --bins \
-    && strip target/release/musenmingle-api target/release/musenmingle-ingest
+    && strip target/release/musenmingle-api target/release/musenmingle-ingest \
+        target/release/musenmingle-migrate
 
 # ---- runtime ----
 FROM debian:bookworm-slim AS runtime
@@ -30,11 +31,13 @@ RUN apt-get update \
     && useradd --system --uid 10001 --no-create-home musenmingle
 COPY --from=build /app/target/release/musenmingle-api /usr/local/bin/musenmingle-api
 COPY --from=build /app/target/release/musenmingle-ingest /usr/local/bin/musenmingle-ingest
+COPY --from=build /app/target/release/musenmingle-migrate /usr/local/bin/musenmingle-migrate
 # The London map tiles (docs/map.md), read from disk by the API.
 COPY static/tiles/london.pmtiles /usr/share/musenmingle/london.pmtiles
 USER musenmingle
 ENV RUST_LOG=info PORT=8080 TILES_PATH=/usr/share/musenmingle/london.pmtiles
 EXPOSE 8080
-# The API is the default; the Railway cron service overrides the start
-# command with `musenmingle-ingest`.
+# The API is the default (its Railway pre-deploy runs `musenmingle-migrate`);
+# the Railway cron service overrides the start command with
+# `musenmingle-ingest`.
 CMD ["musenmingle-api"]

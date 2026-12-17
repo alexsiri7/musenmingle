@@ -1,4 +1,8 @@
 //! `musenmingle-api`: the HTTP service (health check, read API, site suggestions).
+//!
+//! It does not migrate: it connects as the read-mostly `musenmingle_api` role
+//! and refuses to start while migrations are pending (`musenmingle-migrate`,
+//! its pre-deploy step, applies them).
 
 use std::net::SocketAddr;
 
@@ -28,16 +32,19 @@ async fn main() -> anyhow::Result<()> {
         "rate-limiting clients by X-Forwarded-For entry this many proxies from the right (0: the TCP peer)"
     );
     let suggestions = Suggestions::new(config.suggestions.clone(), filer)?;
-    let migrations = db::connect(&config.database_url)
-        .await
-        .context("connecting to the database")?;
-    db::migrate(&migrations)
-        .await
-        .context("running migrations")?;
-    migrations.close().await;
     let pool = db::connect_api(&config.database_url)
         .await
         .context("connecting to the database")?;
+    let pending = db::pending_migrations(&pool)
+        .await
+        .context("checking migrations")?;
+    if let Some(newest) = pending.last() {
+        anyhow::bail!(
+            "{} migration(s) not applied (newest {newest}); run musenmingle-migrate \
+             (or musenmingle-ingest) as the role that owns `events` first",
+            pending.len()
+        );
+    }
 
     let addr = SocketAddr::from(([0, 0, 0, 0], config.port));
     let listener = tokio::net::TcpListener::bind(addr)

@@ -777,12 +777,21 @@ Everything it owns lives in the **`events`** schema:
   it is missing and the role may create it);
 - `tests/schema_isolation.rs` runs the migrations on an empty database and
   diffs `pg_class`/`pg_type`/`pg_proc`/`pg_namespace`/`pg_extension` to prove
-  nothing is created outside `events`, and runs the migrations **as** the
-  restricted role to prove it cannot touch other schemas.
+  nothing is created outside `events`, runs the migrations **as** the
+  restricted role to prove it cannot touch other schemas, and serves the API
+  as `musenmingle_api` to prove it can read and file the public forms but not
+  change anything else.
 
-`ops/sql/create-role.sql` is run once by the database owner; it creates the
-`musenmingle` login role with USAGE + CREATE on `events` only (plus default
-privileges) and nothing elsewhere.
+`ops/sql/create-role.sql` is run once by the database owner; it creates two
+login roles and nothing elsewhere:
+
+- `musenmingle` (ingest, migrations): USAGE + CREATE on `events` only (plus
+  default privileges); it owns the tables it creates;
+- `musenmingle_api` (the API): USAGE on `events` without CREATE. Its table
+  privileges come from `musenmingle` on every migrate (`db::grant_api_role`):
+  SELECT on every table, and INSERT/UPDATE only on the tables the public
+  forms write (`site_suggestions`, `contact_requests`, `form_issue_quota`,
+  `form_row_quota`). No DELETE, no DDL, no migrations.
 
 ## Local development
 
@@ -815,17 +824,21 @@ Running the binaries locally:
 
 ```bash
 set -a; . ./.env; set +a
+cargo run --bin musenmingle-migrate  # apply migrations (also done by the ingest)
 cargo run --bin musenmingle-ingest   # one ingestion pass
 cargo run --bin musenmingle-api      # http://localhost:8080/healthz
 ```
 
-Both binaries apply pending migrations on start (sqlx takes a migration lock).
+`musenmingle-migrate` and the ingest apply pending migrations on start (sqlx
+takes a migration lock) and grant the API's role its table privileges. The API
+does not migrate: it refuses to start while any migration is pending.
 
 ### Environment variables
 
 | Variable | Used by | Default | Purpose |
 |---|---|---|---|
-| `DATABASE_URL` | both | — (required) | Postgres URL (the `musenmingle` role in prod). TLS is required for any host but localhost/loopback/a Unix socket: an `sslmode` below `require` is raised to `require`; add `sslmode=verify-full&sslrootcert=…` to also verify the certificate |
+| `DATABASE_URL` | all | — (required for api and ingest) | Postgres URL (in prod: `musenmingle_api` for the API, `musenmingle` for the ingest). TLS is required for any host but localhost/loopback/a Unix socket: an `sslmode` below `require` is raised to `require`; add `sslmode=verify-full&sslrootcert=…` to also verify the certificate |
+| `MIGRATION_DATABASE_URL` | migrate | `DATABASE_URL` | Postgres URL of the role that owns `events` (`musenmingle`), for the API service's pre-deploy step |
 | `TICKETMASTER_API_KEY` | ingest | unset → source skipped | Discovery API key |
 | `GITHUB_TOKEN` | both | unset → trips only logged; suggestions stay pending | Issues read/write on `GITHUB_REPO` |
 | `GITHUB_REPO` | both | `alexsiri7/musenmingle` | Where health and new-scraper issues are filed |
@@ -871,10 +884,12 @@ See `.env.example`.
 Railway project `musenmingle`, environment `production`, region
 `europe-west4-drams3a` (EU West), runs two services. Both deploy from
 `alexsiri7/musenmingle` `main`, are built from the same `Dockerfile` (multi-stage;
-the runtime image contains both binaries), and are declared in
+the runtime image contains all three binaries), and are declared in
 `.railway/railway.ts`:
 
-1. **musenmingle-api** — start command `musenmingle-api`, health check `GET /healthz`
+1. **musenmingle-api** — pre-deploy command `musenmingle-migrate` (migrations
+   and the API role's grants, before the new deployment goes live), start
+   command `musenmingle-api`, health check `GET /healthz`
    (30 s timeout), restart on failure (max 5 retries).
 2. **musenmingle-ingest** — cron job `*/15 * * * *` (every 15 minutes), start
    command `musenmingle-ingest`, no healthcheck, never restarted. The process
@@ -910,10 +925,13 @@ The ingest service also has `GITHUB_TOKEN`, `TICKETMASTER_API_KEY`,
 if it reports a service as still managed by a config file, clear that
 service's config-as-code path in the dashboard first.
 
-Database: run `ops/sql/create-role.sql` once as the Supabase owner, set the
-role's password, and use a **session**-mode (or direct) connection string for
-`DATABASE_URL` — the transaction pooler does not support the startup
-`search_path` option or prepared statements reliably.
+Database: run `ops/sql/create-role.sql` once as the Supabase owner and set both
+roles' passwords. Use **session**-mode (or direct) connection strings — the
+transaction pooler does not support the startup `search_path` option or
+prepared statements reliably: `musenmingle` for the ingest's `DATABASE_URL`
+and the API's `MIGRATION_DATABASE_URL`, `musenmingle_api` for the API's
+`DATABASE_URL`. The API role's table privileges appear after the next
+`musenmingle-migrate` or ingest run.
 
 ## Roadmap
 

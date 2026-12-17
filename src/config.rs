@@ -335,6 +335,15 @@ fn non_empty(name: &str) -> Option<String> {
         .filter(|v| !v.is_empty())
 }
 
+/// The URL `musenmingle-migrate` connects with: `MIGRATION_DATABASE_URL`
+/// (the role that owns `events`, `musenmingle`, when the API's own
+/// `DATABASE_URL` is the narrower `musenmingle_api`), else `DATABASE_URL`.
+pub fn migration_database_url() -> Result<String> {
+    non_empty("MIGRATION_DATABASE_URL")
+        .or_else(|| non_empty("DATABASE_URL"))
+        .context("MIGRATION_DATABASE_URL or DATABASE_URL must be set")
+}
+
 impl Config {
     /// Load from the process environment.
     pub fn from_env() -> Result<Self> {
