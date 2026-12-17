@@ -793,8 +793,8 @@ cargo test
 ```
 
 There is no Docker requirement. Database integration tests read
-`TEST_DATABASE_URL`, pointing at **any** Postgres (15+) where the user may
-`CREATE DATABASE`; each test creates and drops its own database. Without it
+`TEST_DATABASE_URL`, pointing at **any** Postgres (15+, with TLS unless it is
+local: see `DATABASE_URL` below) where the user may `CREATE DATABASE`; each test creates and drops its own database. Without it
 they print `SKIPPING ...` and pass. CI runs them against a
 `pgvector/pgvector:pg17` service with `MUSENMINGLE_REQUIRE_DB=1`, which turns a
 missing URL into a failure. When the server has pgvector, every test database
@@ -825,7 +825,7 @@ Both binaries apply pending migrations on start (sqlx takes a migration lock).
 
 | Variable | Used by | Default | Purpose |
 |---|---|---|---|
-| `DATABASE_URL` | both | — (required) | Postgres URL (the `musenmingle` role in prod) |
+| `DATABASE_URL` | both | — (required) | Postgres URL (the `musenmingle` role in prod). TLS is required for any host but localhost/loopback/a Unix socket: an `sslmode` below `require` is raised to `require`; add `sslmode=verify-full&sslrootcert=…` to also verify the certificate |
 | `TICKETMASTER_API_KEY` | ingest | unset → source skipped | Discovery API key |
 | `GITHUB_TOKEN` | both | unset → trips only logged; suggestions stay pending | Issues read/write on `GITHUB_REPO` |
 | `GITHUB_REPO` | both | `alexsiri7/musenmingle` | Where health and new-scraper issues are filed |
