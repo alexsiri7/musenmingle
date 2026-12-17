@@ -10,7 +10,7 @@ needed. Each request:
   deleted 90 days after it arrived (`repo::FORM_DATA_RETENTION_DAYS`, by
   every ingest tick);
 - arrives as a GitHub issue labelled **`venue-request`**, titled
-  "Venue request: <domain> (<type>)", filed by the API with the server-side
+  "Venue request: <domain> (<type>, request <id>)", filed by the API with the server-side
   `GITHUB_TOKEN`. The issue carries only the row id ("contact request
   #<id>"), the type and the domain. **The website as given, the details and
   the reply email are never put in the issue**: read them with
