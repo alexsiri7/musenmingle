@@ -799,6 +799,7 @@ login roles and nothing elsewhere:
 cargo fmt --all
 cargo clippy --all-targets --all-features -- -D warnings
 cargo test
+cargo deny check advisories   # known vulnerabilities in Cargo.lock (deny.toml)
 ```
 
 There is no Docker requirement. Database integration tests read

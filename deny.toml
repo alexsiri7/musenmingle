@@ -1,0 +1,18 @@
+# cargo-deny: only the RustSec advisory check is used (`cargo deny check
+# advisories`, .github/workflows/audit.yml). It reads the dependency graph
+# cargo actually builds, so crates that are only in Cargo.lock behind features
+# we never enable (sqlx's SQLite driver) are not reported.
+
+[advisories]
+# Vulnerabilities always fail. Unmaintained and unsound notices fail too,
+# unless listed here with the reason they cannot be acted on yet.
+unmaintained = "all"
+unsound = "all"
+yanked = "warn"
+ignore = [
+    # chrono and chrono-tz: unmaintained, no fixed version. Every date and
+    # time in the crate (and sqlx's `chrono` feature) uses them; replacing
+    # them (jiff or time) is its own change.
+    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained, no fix; migration is separate work" },
+    { id = "RUSTSEC-2026-0555", reason = "chrono-tz unmaintained, no fix; migration is separate work" },
+]

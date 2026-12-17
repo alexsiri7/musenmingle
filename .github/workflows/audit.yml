@@ -1,0 +1,69 @@
+name: Dependency audit
+
+# Checks the locked dependency trees against known vulnerabilities: Rust
+# (RustSec, via cargo-deny and deny.toml) and the two npm trees (mobile/ and
+# .railway/). Runs on PRs that change dependencies, and daily so an advisory
+# published against an unchanged lockfile still turns up (a failed scheduled
+# run notifies the owner). Dependabot (.github/dependabot.yml) opens the PRs
+# that fix them.
+
+on:
+  pull_request:
+    paths:
+      - Cargo.toml
+      - Cargo.lock
+      - deny.toml
+      - mobile/package.json
+      - mobile/package-lock.json
+      - .railway/package.json
+      - .railway/package-lock.json
+      - .github/workflows/audit.yml
+  push:
+    branches: [main]
+    paths:
+      - Cargo.toml
+      - Cargo.lock
+      - deny.toml
+      - mobile/package.json
+      - mobile/package-lock.json
+      - .railway/package.json
+      - .railway/package-lock.json
+      - .github/workflows/audit.yml
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: audit-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  cargo:
+    name: cargo deny (advisories)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        with:
+          tool: cargo-deny@0.22.3
+      - name: cargo deny check advisories
+        run: cargo deny --locked check advisories
+
+  npm:
+    name: npm audit (${{ matrix.dir }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        dir: [mobile, .railway]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # Reads package-lock.json only; nothing is installed. Moderate and low
+      # advisories are reported but do not fail: they are mostly in build-time
+      # tooling and often have no release yet that the CLIs accept.
+      - name: npm audit
+        working-directory: ${{ matrix.dir }}
+        run: npm audit --audit-level=high

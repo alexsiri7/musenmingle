@@ -1,0 +1,34 @@
+# Dependency update PRs. Security updates (PRs for a vulnerable dependency
+# as soon as an advisory is published) are switched on in the repository's
+# security settings and also follow this file; the scheduled version updates
+# below are grouped so routine bumps arrive as one PR per ecosystem a week.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      cargo:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /mobile
+    schedule:
+      interval: weekly
+    groups:
+      mobile:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /.railway
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        update-types: [minor, patch]

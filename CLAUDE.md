@@ -16,6 +16,12 @@ INSTA_UPDATE=always cargo test --test <name>                 # rewrite snapshots
 
 CI (`.github/workflows/ci.yml`) runs fmt, clippy and tests against a
 `pgvector/pgvector:pg17` service (pgvector, like production; `tests/common` installs it in schema `extensions` per test database) with `MUSENMINGLE_REQUIRE_DB=1`, plus a `docker build`.
+`.github/workflows/audit.yml` checks the locked dependencies against known
+advisories (`cargo deny check advisories` with `deny.toml`; `npm audit
+--audit-level=high` in `mobile/` and `.railway/`) on PRs that change them and
+daily; Dependabot (`.github/dependabot.yml`) opens the update PRs. An advisory
+with no fix goes in `deny.toml`'s `ignore` with its reason, never by loosening
+the check.
 There is no local Docker; never try to use testcontainers.
 
 ## Invariants — do not break these
