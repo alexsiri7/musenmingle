@@ -793,8 +793,8 @@ cargo test
 ```
 
 There is no Docker requirement. Database integration tests read
-`TEST_DATABASE_URL`, pointing at **any** Postgres (15+) where the user may
-`CREATE DATABASE`; each test creates and drops its own database. Without it
+`TEST_DATABASE_URL`, pointing at **any** Postgres (15+, with TLS unless it is
+local: see `DATABASE_URL` below) where the user may `CREATE DATABASE`; each test creates and drops its own database. Without it
 they print `SKIPPING ...` and pass. CI runs them against a
 `pgvector/pgvector:pg17` service with `MUSENMINGLE_REQUIRE_DB=1`, which turns a
 missing URL into a failure. When the server has pgvector, every test database

@@ -54,9 +54,10 @@ pub fn connect_options(url: &str) -> Result<PgConnectOptions, sqlx::Error> {
     Ok(options)
 }
 
-/// Whether `options` target a Unix socket or a loopback host. sqlx keeps a
-/// default socket directory (no host in the URL) in the host field, and IPv6
-/// hosts in their URL brackets.
+/// Whether `options` target a Unix socket or a loopback host. A socket
+/// directory from `PGHOST` or sqlx's default probe (no host in the URL) sits
+/// in the host field, and sqlx connects through it; IPv6 hosts keep their URL
+/// brackets.
 fn is_local(options: &PgConnectOptions) -> bool {
     let host = options.get_host();
     options.get_socket().is_some()
@@ -165,6 +166,8 @@ mod tests {
             let url = format!("{remote}?sslmode={weak}");
             assert!(matches!(mode(&url), PgSslMode::Require), "{url}");
         }
+        let url = format!("{remote}?sslmode=verify-ca");
+        assert!(matches!(mode(&url), PgSslMode::VerifyCa));
         let url = format!("{remote}?sslmode=verify-full");
         assert!(matches!(mode(&url), PgSslMode::VerifyFull));
         let url = "postgres://u@10.0.0.5/x?sslmode=prefer";
@@ -179,5 +182,8 @@ mod tests {
         ] {
             assert!(matches!(mode(local), PgSslMode::Disable), "{local}");
         }
+        assert!(is_local(
+            &PgConnectOptions::new().host("/var/run/postgresql")
+        ));
     }
 }
