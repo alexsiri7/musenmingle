@@ -35,8 +35,8 @@ use sqlx::{FromRow, PgPool};
 
 use crate::github::IssueFiler;
 use crate::issue_cap;
-use crate::repo::{self, FormTable};
-use crate::suggestions::{self, Invalid, Suggestions};
+use crate::repo;
+use crate::suggestions::{self, Invalid, IpHashTable, Suggestions};
 
 pub const LABEL: &str = "venue-request";
 pub const MAX_DETAILS_CHARS: usize = 2000;
@@ -313,11 +313,7 @@ pub async fn submit(
         Ok(r) => r,
         Err(e) => return Ok(Outcome::Invalid(e)),
     };
-    let ip_hash = suggestions::ip_hash(
-        client,
-        suggestions.ip_salt(),
-        suggestions::IpHashTable::ContactRequests,
-    );
+    let ip_hash = suggestions::ip_hash(client, suggestions.ip_salt(), IpHashTable::ContactRequests);
     let mut tx = pool.begin().await?;
     sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 1))")
         .bind(&ip_hash)
@@ -337,7 +333,8 @@ pub async fn submit(
         return Ok(Outcome::RateLimited);
     }
     let today = crate::normalise::london_date(now);
-    if !repo::reserve_form_row(&mut tx, FormTable::ContactRequests, today, STORED_PER_DAY).await? {
+    if !repo::reserve_form_row(&mut tx, IpHashTable::ContactRequests, today, STORED_PER_DAY).await?
+    {
         tracing::warn!("daily cap on stored contact requests reached");
         return Ok(Outcome::RateLimited);
     }

@@ -15,6 +15,7 @@ use crate::listing::{
 };
 use crate::matching::{self, MatchInput, TitleScore};
 use crate::model::{NewEvent, OverrideAction, RawEvent, SourceKind};
+use crate::suggestions::IpHashTable;
 
 #[derive(Debug, Clone, FromRow)]
 pub struct SourceRow {
@@ -3259,29 +3260,12 @@ pub async fn reserve_form_issue(pool: &PgPool, day: NaiveDate, per_day: i32) -> 
     Ok(filed.is_some())
 }
 
-/// A public form's table, for its site-wide daily cap on stored rows
-/// (`events.form_row_quota`).
-#[derive(Debug, Clone, Copy)]
-pub enum FormTable {
-    SiteSuggestions,
-    ContactRequests,
-}
-
-impl FormTable {
-    fn as_str(self) -> &'static str {
-        match self {
-            Self::SiteSuggestions => "site_suggestions",
-            Self::ContactRequests => "contact_requests",
-        }
-    }
-}
-
 /// Take one of `form`'s `per_day` row slots for the London date `day`, in
 /// the transaction that stores the row (so a rollback gives it back); false
 /// when they are all taken.
 pub async fn reserve_form_row(
     tx: &mut Transaction<'_, Postgres>,
-    form: FormTable,
+    form: IpHashTable,
     day: NaiveDate,
     per_day: i32,
 ) -> sqlx::Result<bool> {
@@ -3291,7 +3275,7 @@ pub async fn reserve_form_row(
              WHERE events.form_row_quota.stored < $3
          RETURNING stored",
     )
-    .bind(form.as_str())
+    .bind(form.name())
     .bind(day)
     .bind(per_day)
     .fetch_optional(&mut **tx)

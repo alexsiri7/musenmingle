@@ -28,7 +28,7 @@ use sqlx::PgPool;
 use crate::config::SuggestionConfig;
 use crate::github::IssueFiler;
 use crate::issue_cap;
-use crate::repo::{self, FormTable, NewSuggestion, RefusedSourceRow};
+use crate::repo::{self, NewSuggestion, RefusedSourceRow};
 
 pub const LABEL: &str = "new-scraper";
 pub const MAX_URL_LEN: usize = 2048;
@@ -155,9 +155,9 @@ pub fn rate_limit_key(ip: IpAddr) -> String {
 
 type HmacSha256 = Hmac<Sha256>;
 
-/// Which table an IP hash is stored in. Each gets its own label in the MAC, so
-/// the same visitor's site suggestions and contact requests cannot be linked by
-/// hash.
+/// A public form's table. Each gets its own label in the IP-hash MAC, so the
+/// same visitor's site suggestions and contact requests cannot be linked by
+/// hash, and its own daily cap on stored rows ([`repo::reserve_form_row`]).
 #[derive(Debug, Clone, Copy)]
 pub enum IpHashTable {
     SiteSuggestions,
@@ -165,6 +165,13 @@ pub enum IpHashTable {
 }
 
 impl IpHashTable {
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::SiteSuggestions => "site_suggestions",
+            Self::ContactRequests => "contact_requests",
+        }
+    }
+
     fn label(self) -> &'static [u8] {
         match self {
             Self::SiteSuggestions => b"musenmingle ip hash: site_suggestions",
@@ -331,7 +338,7 @@ impl Suggestions {
         }
         let now = Utc::now();
         let today = crate::normalise::london_date(now);
-        if !repo::reserve_form_row(&mut tx, FormTable::SiteSuggestions, today, STORED_PER_DAY)
+        if !repo::reserve_form_row(&mut tx, IpHashTable::SiteSuggestions, today, STORED_PER_DAY)
             .await?
         {
             tracing::warn!("daily cap on stored site suggestions reached");
