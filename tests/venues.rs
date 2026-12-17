@@ -237,15 +237,17 @@ async fn a_listing_takes_coordinates_from_a_venue_row_named_by_an_alias() {
     .await
     .unwrap()
     .id;
-    // Same venue as the seeded "ICA" row (which has no point) through
-    // events.venue_aliases, but not the same normalised name.
-    sqlx::query(
-        "INSERT INTO events.venues (name, lat, lng, coords_source)
-         VALUES ('Institute of Contemporary Arts', 51.5065, -0.1303, 'test')",
+    // The migrations seed two pointless rows for the ICA: "ICA" and
+    // "Institute of Contemporary Arts", the same venue only through
+    // events.venue_aliases. Only the alias-named one gets a point.
+    let located = sqlx::query(
+        "UPDATE events.venues SET lat = 51.5065, lng = -0.1303, coords_source = 'test'
+         WHERE name = 'Institute of Contemporary Arts' AND lat IS NULL",
     )
     .execute(&pool)
     .await
     .unwrap();
+    assert_eq!(located.rows_affected(), 1);
 
     ingest(&pool, src, &event("talk", "ICA", None, None)).await;
 
