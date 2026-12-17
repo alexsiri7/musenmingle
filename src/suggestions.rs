@@ -6,9 +6,10 @@
 //! against pending/accepted suggestions (a unique partial index). Every
 //! stored row, duplicates included, counts toward the submitter's rate limit,
 //! keyed by a salted hash of the client's [`rate_limit_key`] (an IPv6
-//! client's whole /64). An accepted suggestion becomes one `new-scraper`
-//! GitHub issue, within suggestions' share of the site-wide daily cap
-//! ([`crate::issue_cap::suggestion_limit`]); if
+//! client's whole /64), and toward the site-wide [`STORED_PER_DAY`], which
+//! bounds what clients rotating through many /64s can store. An accepted
+//! suggestion becomes one `new-scraper` GitHub issue, within suggestions'
+//! share of the site-wide daily cap ([`crate::issue_cap::suggestion_limit`]); if
 //! the cap is reached or GitHub is unreachable the row stays `pending` and
 //! the next ingest run files it ([`file_pending`]). The issue carries only
 //! the registrable domain and the row id ([`issue_body`]); the note and the
@@ -19,7 +20,7 @@
 use std::net::IpAddr;
 use std::time::Duration;
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, Days, Utc};
 use hmac::{Hmac, Mac};
 use sha2::Sha256;
 use sqlx::PgPool;
@@ -27,7 +28,7 @@ use sqlx::PgPool;
 use crate::config::SuggestionConfig;
 use crate::github::IssueFiler;
 use crate::issue_cap;
-use crate::repo::{self, NewSuggestion, RefusedSourceRow};
+use crate::repo::{self, FormTable, NewSuggestion, RefusedSourceRow};
 
 pub const LABEL: &str = "new-scraper";
 pub const MAX_URL_LEN: usize = 2048;
@@ -40,6 +41,9 @@ pub const RETRY_GRACE: chrono::Duration = chrono::Duration::minutes(10);
 /// Upper bound on the GitHub call inside a request; on expiry the ingest
 /// run files the issue instead.
 const GITHUB_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// Suggestions all clients together may store per London day.
+pub const STORED_PER_DAY: i32 = 200;
 
 const HOUR: Duration = Duration::from_secs(3600);
 const DAY: Duration = Duration::from_secs(24 * 3600);
@@ -323,6 +327,17 @@ impl Suggestions {
         if let Some(secs) = retry_after {
             return Ok(Outcome::RateLimited {
                 retry_after_secs: secs.ceil().max(1.0) as u64,
+            });
+        }
+        let now = Utc::now();
+        let today = crate::normalise::london_date(now);
+        if !repo::reserve_form_row(&mut tx, FormTable::SiteSuggestions, today, STORED_PER_DAY)
+            .await?
+        {
+            tracing::warn!("daily cap on stored site suggestions reached");
+            let tomorrow = crate::normalise::london_to_utc((today + Days::new(1)).into());
+            return Ok(Outcome::RateLimited {
+                retry_after_secs: (tomorrow - now).num_seconds().max(1) as u64,
             });
         }
 

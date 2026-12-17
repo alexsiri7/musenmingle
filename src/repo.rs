@@ -3259,6 +3259,46 @@ pub async fn reserve_form_issue(pool: &PgPool, day: NaiveDate, per_day: i32) -> 
     Ok(filed.is_some())
 }
 
+/// A public form's table, for its site-wide daily cap on stored rows
+/// (`events.form_row_quota`).
+#[derive(Debug, Clone, Copy)]
+pub enum FormTable {
+    SiteSuggestions,
+    ContactRequests,
+}
+
+impl FormTable {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::SiteSuggestions => "site_suggestions",
+            Self::ContactRequests => "contact_requests",
+        }
+    }
+}
+
+/// Take one of `form`'s `per_day` row slots for the London date `day`, in
+/// the transaction that stores the row (so a rollback gives it back); false
+/// when they are all taken.
+pub async fn reserve_form_row(
+    tx: &mut Transaction<'_, Postgres>,
+    form: FormTable,
+    day: NaiveDate,
+    per_day: i32,
+) -> sqlx::Result<bool> {
+    let stored: Option<i32> = sqlx::query_scalar(
+        "INSERT INTO events.form_row_quota (form, day, stored) SELECT $1, $2, 1 WHERE $3 > 0
+         ON CONFLICT (form, day) DO UPDATE SET stored = events.form_row_quota.stored + 1
+             WHERE events.form_row_quota.stored < $3
+         RETURNING stored",
+    )
+    .bind(form.as_str())
+    .bind(day)
+    .bind(per_day)
+    .fetch_optional(&mut **tx)
+    .await?;
+    Ok(stored.is_some())
+}
+
 /// Site suggestions and contact requests waiting for a GitHub issue.
 pub async fn held_form_counts(pool: &PgPool) -> sqlx::Result<(i64, i64)> {
     sqlx::query_as(

@@ -27,7 +27,8 @@ needed. Each request:
 
 Spam protection: a honeypot field, a signed form timestamp (submissions
 under 3 s are dropped), 3 requests per hour / 10 per day per IP hash (an
-IPv6 client's whole /64 counts as one IP), and a 16 KB body limit. No
+IPv6 client's whole /64 counts as one IP), 200 stored requests per London
+day from everyone together, and a 16 KB body limit. No
 CAPTCHA and no third-party scripts. Visitor text never reaches GitHub,
 because coding agents read the issues there.
 

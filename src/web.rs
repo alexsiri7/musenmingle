@@ -3501,7 +3501,7 @@ async fn contact_submit(
             "Contact us",
             html! {
                 div class="outcome error" role="status" {
-                    p { "You've sent several requests recently. Please try again later; we have the earlier ones." }
+                    p { "We can't take more requests right now. Please try again later; if you sent one earlier, we have it." }
                 }
             },
         ),
@@ -3584,7 +3584,7 @@ async fn suggest(
             let mut resp = respond(
                 StatusCode::TOO_MANY_REQUESTS,
                 html! {
-                    p { "Too many suggestions from your network. Please try again in "
+                    p { "Too many suggestions right now. Please try again in "
                         (retry_after_secs.div_ceil(60)) " minute(s)." }
                 },
             );

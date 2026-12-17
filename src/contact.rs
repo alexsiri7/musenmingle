@@ -19,10 +19,11 @@
 //!
 //! Spam protection, without third-party scripts or CAPTCHAs: a honeypot
 //! field, a signed form timestamp that must be at least [`MIN_FILL_SECS`]
-//! old, a per-IP rate limit on the salted IP hash and a request body limit
-//! (in `web`). Honeypot and too-fast submissions are answered with the
-//! normal "Thanks" page (200) but nothing is stored or filed: a bot learns
-//! nothing, and a human who was somehow too fast can simply send again.
+//! old, a per-IP rate limit on the salted IP hash, a site-wide
+//! [`STORED_PER_DAY`] and a request body limit (in `web`). Honeypot and
+//! too-fast submissions are answered with the normal "Thanks" page (200) but
+//! nothing is stored or filed: a bot learns nothing, and a human who was
+//! somehow too fast can simply send again.
 
 use std::net::IpAddr;
 use std::time::Duration;
@@ -34,6 +35,7 @@ use sqlx::{FromRow, PgPool};
 
 use crate::github::IssueFiler;
 use crate::issue_cap;
+use crate::repo::{self, FormTable};
 use crate::suggestions::{self, Invalid, Suggestions};
 
 pub const LABEL: &str = "venue-request";
@@ -45,6 +47,8 @@ pub const MIN_FILL_SECS: i64 = 3;
 pub const MAX_FORM_AGE_SECS: i64 = 24 * 3600;
 pub const PER_HOUR: i64 = 3;
 pub const PER_DAY: i64 = 10;
+/// Requests all clients together may store per London day.
+pub const STORED_PER_DAY: i32 = 200;
 /// Same domain + type within this window → comment on the earlier issue.
 pub const DEDUPE_WINDOW: chrono::Duration = chrono::Duration::days(7);
 /// Pending rows younger than this are left to the request that made them.
@@ -330,6 +334,11 @@ pub async fn submit(
     .fetch_one(&mut *tx)
     .await?;
     if last_hour >= PER_HOUR || last_day >= PER_DAY {
+        return Ok(Outcome::RateLimited);
+    }
+    let today = crate::normalise::london_date(now);
+    if !repo::reserve_form_row(&mut tx, FormTable::ContactRequests, today, STORED_PER_DAY).await? {
+        tracing::warn!("daily cap on stored contact requests reached");
         return Ok(Outcome::RateLimited);
     }
     let id: i64 = sqlx::query_scalar(
