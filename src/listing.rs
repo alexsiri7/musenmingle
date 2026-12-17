@@ -748,7 +748,10 @@ pub fn parse_query_at(raw: &str, now: DateTime<Utc>) -> Result<EventQuery, Strin
             return Err("open_now/open_at cannot be combined with from, to or when".into());
         }
         filter.live_at = Some(t);
-        filter.from = Some(t - chrono::Duration::hours(LIVE_LOOKBACK_HOURS));
+        filter.from = Some(
+            t.checked_sub_signed(chrono::Duration::hours(LIVE_LOOKBACK_HOURS))
+                .ok_or("open_at is out of range")?,
+        );
         filter.until = Some(t + chrono::Duration::seconds(1));
     }
     match at {
@@ -1427,6 +1430,7 @@ mod tests {
             "open_now=true&open_at=2026-10-18T11:30",
             "open_now=true&from=2026-10-01",
             "open_at=2026-10-18T11:30&when=evening",
+            "open_at=-262143-01-01T00:00",
         ] {
             assert!(parse_query_at(bad, now).is_err(), "{bad}");
         }
