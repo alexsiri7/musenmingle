@@ -752,6 +752,31 @@ pub(crate) async fn event_counts(
     )
 }
 
+/// How many upcoming events (from London date `today`) a search for
+/// `words` alone lists, counting at most [`listing::MAX_LIMIT`]; `None` if
+/// `words` is not a valid search (the home page's "Did you mean").
+pub(crate) async fn search_count(
+    pool: &PgPool,
+    words: &str,
+    today: NaiveDate,
+) -> sqlx::Result<Option<usize>> {
+    let raw = url::form_urlencoded::Serializer::new(String::new())
+        .append_pair("q", words)
+        .append_pair("from", &today.format("%Y-%m-%d").to_string())
+        .append_pair("limit", &listing::MAX_LIMIT.to_string())
+        .finish();
+    let Ok(query) = listing::parse_query(&raw) else {
+        return Ok(None);
+    };
+    let rows = repo::list_events(pool, &query).await?;
+    Ok(Some(rows.len().min(query.limit as usize)))
+}
+
+/// `(key, display name)` of every source (the home page's source chips).
+pub(crate) async fn source_names(pool: &PgPool) -> sqlx::Result<Vec<(String, String)>> {
+    repo::source_names(pool).await
+}
+
 /// Correct typos in `query`'s search, if any (see [`crate::search`]).
 pub(crate) async fn resolve_search(
     state: &AppState,
