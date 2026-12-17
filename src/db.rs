@@ -9,6 +9,7 @@
 use std::str::FromStr;
 use std::time::Duration;
 
+use sqlx::AssertSqlSafe;
 use sqlx::migrate::Migrator;
 use sqlx::postgres::{PgConnectOptions, PgPool, PgPoolOptions, PgSslMode};
 
@@ -138,16 +139,19 @@ pub async fn migrate(pool: &PgPool) -> Result<(), DbError> {
 /// yet. Versions applied but not embedded are ignored: a newer build may
 /// already have migrated.
 pub async fn pending_migrations(pool: &PgPool) -> Result<Vec<i64>, sqlx::Error> {
-    let has_table: bool =
-        sqlx::query_scalar("SELECT to_regclass('events._sqlx_migrations') IS NOT NULL")
-            .fetch_one(pool)
-            .await?;
+    let has_table: bool = sqlx::query_scalar(AssertSqlSafe(format!(
+        "SELECT to_regclass('{MIGRATIONS_TABLE}') IS NOT NULL"
+    )))
+    .fetch_one(pool)
+    .await?;
     let applied: std::collections::HashSet<i64> = if has_table {
-        sqlx::query_scalar("SELECT version FROM events._sqlx_migrations WHERE success")
-            .fetch_all(pool)
-            .await?
-            .into_iter()
-            .collect()
+        sqlx::query_scalar(AssertSqlSafe(format!(
+            "SELECT version FROM {MIGRATIONS_TABLE} WHERE success"
+        )))
+        .fetch_all(pool)
+        .await?
+        .into_iter()
+        .collect()
     } else {
         Default::default()
     };
