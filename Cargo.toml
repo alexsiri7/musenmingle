@@ -2,7 +2,7 @@
 name = "musenmingle"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.87"
 license = "UNLICENSED"
 publish = false
 description = "London cultural events for creative people: ingestion backend and read API"
