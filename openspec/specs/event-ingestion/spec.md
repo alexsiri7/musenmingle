@@ -36,6 +36,12 @@ Every request the system makes to a source site SHALL identify itself as MuseNMi
 - WHEN its source asks to fetch a page under `/events/`
 - THEN the request is not sent and the fetch fails
 
+#### Scenario: Redirect to another site
+- GIVEN a source page that redirects to a page on another site whose robots.txt disallows it
+- WHEN it is fetched
+- THEN the redirect is not followed and the fetch fails
+- AND every redirect followed counts toward its site's per-domain interval
+
 ### Requirement: Fetches stay on the public web within limits
 
 Requests SHALL reach only public internet addresses over http(s), follow at most 3 redirects and read at most 10 MB of a body. Secrets in URLs SHALL NOT appear in logs or errors.

@@ -11,8 +11,11 @@
 //!   counting the robots.txt fetch itself as a request;
 //! * a per-domain rate limit (default one request every 2 s per host);
 //! * public addresses only ([`crate::netguard`]): http(s) URLs whose host
-//!   resolves only to public IPs, checked before the request and again on
-//!   each of at most [`MAX_REDIRECTS`] redirects;
+//!   resolves only to public IPs;
+//! * at most [`MAX_REDIRECTS`] redirects, followed here rather than by the
+//!   client: each hop is a request of its own, checked against its
+//!   origin's robots.txt, its host's rate limit and the address rules
+//!   before it is sent;
 //! * bodies of at most [`MAX_BODY_BYTES`] (or a caller's lower limit);
 //! * a 202, or an HTML page where JSON was expected, is a
 //!   [`FetchError::Challenge`] (most likely a host's anti-bot check; never
@@ -101,7 +104,8 @@ pub struct CapturedPage {
     pub json: bool,
 }
 
-/// Redirects followed per request; each target is checked again.
+/// Redirects followed per request; each target passes the address,
+/// robots.txt and rate-limit checks again.
 pub const MAX_REDIRECTS: usize = 3;
 /// The largest text or JSON body [`FetchContext`] reads.
 pub const MAX_BODY_BYTES: usize = 10 * 1024 * 1024;
@@ -234,6 +238,29 @@ fn log_failed_fetch(url: &Url, status: StatusCode, content_type: Option<&str>, b
         body = %body_snippet(url, body),
         "fetch failed"
     );
+}
+
+/// Where a redirect response points, resolved against the URL it came
+/// from; `None` for any other response or an unusable `Location`, which is
+/// then the final response.
+fn redirect_target(from: &Url, resp: &reqwest::Response) -> Option<Url> {
+    let redirect = matches!(
+        resp.status(),
+        StatusCode::MOVED_PERMANENTLY
+            | StatusCode::FOUND
+            | StatusCode::SEE_OTHER
+            | StatusCode::TEMPORARY_REDIRECT
+            | StatusCode::PERMANENT_REDIRECT
+    );
+    if !redirect {
+        return None;
+    }
+    let location = resp
+        .headers()
+        .get(reqwest::header::LOCATION)?
+        .to_str()
+        .ok()?;
+    from.join(location).ok()
 }
 
 fn header_str(resp: &reqwest::Response, name: reqwest::header::HeaderName) -> Option<String> {
@@ -378,21 +405,14 @@ impl FetchContext {
     }
 
     fn build(rate_limit: RateLimitConfig, allow_loopback: bool) -> Result<Self, reqwest::Error> {
-        let redirects = reqwest::redirect::Policy::custom(move |attempt| {
-            if attempt.previous().len() > MAX_REDIRECTS {
-                attempt.error(netguard::Blocked("too many redirects".into()))
-            } else if let Err(e) = netguard::check_url(attempt.url(), allow_loopback) {
-                attempt.error(e)
-            } else {
-                attempt.follow()
-            }
-        });
         let client = reqwest::Client::builder()
             .user_agent(user_agent())
             .timeout(Duration::from_secs(30))
             .connect_timeout(Duration::from_secs(10))
             .dns_resolver(GuardedResolver { allow_loopback })
-            .redirect(redirects)
+            // Followed by `send_following`, which can await robots.txt and
+            // the rate limiter for each hop.
+            .redirect(reqwest::redirect::Policy::none())
             // A proxy would resolve names itself, past the resolver.
             .no_proxy()
             .build()?;
@@ -466,12 +486,15 @@ impl FetchContext {
         }
         let robots_url = Url::parse(&format!("{origin}/robots.txt"))
             .map_err(|_| FetchError::InvalidUrl(origin.clone()))?;
-        let slot = self.limiter.acquire(&host, None).await;
-        let policy = match self.client.get(robots_url.clone()).send().await {
-            Ok(mut resp) => {
+        let policy = match self.send_following(&robots_url, false).await {
+            Ok((mut resp, slot)) => {
                 let status = resp.status();
                 let body = robots_body(&mut resp).await;
-                RobotsPolicy::from_response(status, &body)
+                let policy = RobotsPolicy::from_response(status, &body);
+                if let Some(delay) = policy.crawl_delay() {
+                    self.limiter.space_after(&host, slot, delay);
+                }
+                policy
             }
             Err(e) => {
                 tracing::warn!(url = %robots_url, error = %e, "robots.txt unreachable; disallowing origin");
@@ -479,44 +502,73 @@ impl FetchContext {
             }
         };
         tracing::debug!(%origin, ?policy, "loaded robots.txt");
-        if let Some(delay) = policy.crawl_delay() {
-            self.limiter.space_after(&host, slot, delay);
-        }
         let policy = Arc::new(policy);
         cache.insert(origin, policy.clone());
         Ok(policy)
     }
 
-    /// GET `url` after the address, robots.txt and rate-limit checks.
-    /// Non-2xx statuses are errors; so is a 202 (a possible anti-bot
-    /// challenge). Failed responses are logged with the start of their body.
-    async fn get(&self, url: &Url) -> Result<reqwest::Response, FetchError> {
-        netguard::check_url(url, self.allow_loopback).map_err(|e| FetchError::Blocked {
-            reason: e.to_string(),
-            url: redact(url),
-        })?;
-        let robots = self.robots_for(url).await?;
-        if !robots.allowed(url) {
-            return Err(FetchError::RobotsDisallowed(redact(url)));
+    /// GET `url`, following redirects: every hop passes the address check,
+    /// its origin's robots.txt (when `obey_robots`; robots.txt itself is
+    /// exempt) and its host's rate limit before it is sent. Returns the
+    /// last response, whatever its status, and the first request's slot.
+    async fn send_following(
+        &self,
+        url: &Url,
+        obey_robots: bool,
+    ) -> Result<(reqwest::Response, Instant), FetchError> {
+        let mut current = url.clone();
+        let mut first_slot = None;
+        for hop in 0..=MAX_REDIRECTS {
+            netguard::check_url(&current, self.allow_loopback).map_err(|e| {
+                FetchError::Blocked {
+                    reason: e.to_string(),
+                    url: redact(&current),
+                }
+            })?;
+            let crawl_delay = if obey_robots {
+                // Boxed: `robots_for` fetches through this function too.
+                let robots = Box::pin(self.robots_for(&current)).await?;
+                if !robots.allowed(&current) {
+                    return Err(FetchError::RobotsDisallowed(redact(&current)));
+                }
+                robots.crawl_delay()
+            } else {
+                None
+            };
+            let (_, host) = Self::origin_and_host(&current)?;
+            let slot = self.limiter.acquire(&host, crawl_delay).await;
+            let first_slot = *first_slot.get_or_insert(slot);
+            tracing::debug!(url = %redact(&current), "GET");
+            let resp =
+                self.client.get(current.clone()).send().await.map_err(
+                    |e| match blocked_reason(&e) {
+                        Some(reason) => FetchError::Blocked {
+                            reason,
+                            url: redact(url),
+                        },
+                        None => FetchError::Http {
+                            url: redact(url),
+                            source: e.without_url(),
+                        },
+                    },
+                )?;
+            match redirect_target(&current, &resp) {
+                Some(next) if hop < MAX_REDIRECTS => current = next,
+                Some(_) => break,
+                None => return Ok((resp, first_slot)),
+            }
         }
-        let (_, host) = Self::origin_and_host(url)?;
-        self.limiter.acquire(&host, robots.crawl_delay()).await;
-        tracing::debug!(url = %redact(url), "GET");
-        let mut resp =
-            self.client
-                .get(url.clone())
-                .send()
-                .await
-                .map_err(|e| match blocked_reason(&e) {
-                    Some(reason) => FetchError::Blocked {
-                        reason,
-                        url: redact(url),
-                    },
-                    None => FetchError::Http {
-                        url: redact(url),
-                        source: e.without_url(),
-                    },
-                })?;
+        Err(FetchError::Blocked {
+            reason: "too many redirects".into(),
+            url: redact(url),
+        })
+    }
+
+    /// GET `url` through [`Self::send_following`]. Non-2xx statuses are
+    /// errors; so is a 202 (a possible anti-bot challenge). Failed
+    /// responses are logged with the start of their body.
+    async fn get(&self, url: &Url) -> Result<reqwest::Response, FetchError> {
+        let (mut resp, _) = self.send_following(url, true).await?;
         let status = resp.status();
         if status.is_success() && status != StatusCode::ACCEPTED {
             return Ok(resp);
@@ -832,6 +884,106 @@ mod tests {
             .await
             .unwrap_err();
         assert!(matches!(four, FetchError::Blocked { .. }), "{four}");
+    }
+
+    /// #510: a redirect hop is a request to its own site, so that site's
+    /// robots.txt decides whether it is sent.
+    #[tokio::test]
+    async fn redirect_hops_obey_the_target_sites_robots_txt() {
+        use wiremock::matchers::{method, path};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        let target = MockServer::start().await;
+        Mock::given(path("/robots.txt"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_string("User-agent: *\nDisallow: /private\n"),
+            )
+            .mount(&target)
+            .await;
+        Mock::given(method("GET"))
+            .respond_with(ResponseTemplate::new(200).set_body_string("target"))
+            .mount(&target)
+            .await;
+        let origin = redirecting_server(&[
+            ("/to-private", format!("{}/private", target.uri())),
+            ("/to-public", format!("{}/public", target.uri())),
+        ])
+        .await;
+        let ctx = FetchContext::new_allowing_loopback(RateLimitConfig::disabled()).unwrap();
+
+        let refused = ctx
+            .get_text(&u(&format!("{}/to-private", origin.uri())))
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(refused, FetchError::RobotsDisallowed(_)),
+            "{refused}"
+        );
+        let followed = ctx
+            .get_text(&u(&format!("{}/to-public", origin.uri())))
+            .await
+            .unwrap();
+        assert_eq!(followed, "target");
+
+        let paths: Vec<String> = target
+            .received_requests()
+            .await
+            .unwrap()
+            .iter()
+            .map(|r| r.url.path().to_string())
+            .collect();
+        assert_eq!(paths, ["/robots.txt", "/public"]);
+    }
+
+    /// #510: each redirect hop waits for its host's rate-limit slot.
+    #[tokio::test]
+    async fn redirect_hops_take_a_rate_limit_slot() {
+        let server = redirecting_server(&[("/from", "{base}/ok".into())]).await;
+        let ctx = FetchContext::new_allowing_loopback(RateLimitConfig {
+            default_interval: Duration::from_millis(300),
+            overrides: HashMap::new(),
+        })
+        .unwrap();
+        let started = std::time::Instant::now();
+        let body = ctx
+            .get_text(&u(&format!("{}/from", server.uri())))
+            .await
+            .unwrap();
+        assert_eq!(body, "ok");
+        // robots.txt, then /from 300 ms later, then /ok 300 ms after that.
+        assert!(
+            started.elapsed() >= Duration::from_millis(600),
+            "{:?}",
+            started.elapsed()
+        );
+    }
+
+    /// A robots.txt that redirects (http → https, apex → www) is followed,
+    /// not read as a 3xx that would disallow the whole site.
+    #[tokio::test]
+    async fn a_redirecting_robots_txt_is_followed() {
+        use wiremock::matchers::path;
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        let target = MockServer::start().await;
+        Mock::given(path("/robots.txt"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_string("User-agent: *\nDisallow: /x\n"),
+            )
+            .mount(&target)
+            .await;
+        let origin = MockServer::start().await;
+        Mock::given(path("/robots.txt"))
+            .respond_with(
+                ResponseTemplate::new(301)
+                    .insert_header("location", format!("{}/robots.txt", target.uri()).as_str()),
+            )
+            .mount(&origin)
+            .await;
+        let ctx = FetchContext::new_allowing_loopback(RateLimitConfig::disabled()).unwrap();
+        let policy = ctx.robots_for(&u(&origin.uri())).await.unwrap();
+        assert!(!policy.allowed(&u(&format!("{}/x", origin.uri()))));
+        assert!(policy.allowed(&u(&format!("{}/y", origin.uri()))));
     }
 
     #[tokio::test]
