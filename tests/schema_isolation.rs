@@ -173,17 +173,26 @@ async fn run_create_role(pool: &PgPool) {
 
 /// Checks the `musenmingle` role's attributes, then migrates AS the role and
 /// checks it cannot reach other schemas.
-async fn assert_musenmingle_confined(db: &TestDb, admin: &PgPool) {
+/// Checks `role` can log in and has none of the attributes that would let it
+/// escape `events` (create-role.sql's confinement).
+async fn assert_login_attrs(admin: &PgPool, role: &str) {
     let attrs: (bool, bool, bool, bool, bool, bool, bool) = sqlx::query_as(
         "SELECT rolcanlogin, rolsuper, rolcreatedb, rolcreaterole, rolinherit, rolreplication, rolbypassrls
-           FROM pg_catalog.pg_roles WHERE rolname = 'musenmingle'",
+           FROM pg_catalog.pg_roles WHERE rolname = $1",
     )
+    .bind(role)
     .fetch_one(admin)
     .await
     .unwrap();
-    assert_eq!(attrs, (true, false, false, false, false, false, false));
+    assert_eq!(
+        attrs,
+        (true, false, false, false, false, false, false),
+        "{role}"
+    );
+}
 
-    // A sentinel table in another schema the role must not see.
+/// Sentinel tables in other schemas the roles must not see.
+async fn create_sentinels(admin: &PgPool) {
     sqlx::raw_sql(
         "CREATE SCHEMA other_app; CREATE TABLE other_app.secrets (x int); INSERT INTO other_app.secrets VALUES (1);
          CREATE TABLE public.public_secrets (x int);",
@@ -191,6 +200,11 @@ async fn assert_musenmingle_confined(db: &TestDb, admin: &PgPool) {
     .execute(admin)
     .await
     .unwrap();
+}
+
+async fn assert_musenmingle_confined(db: &TestDb, admin: &PgPool) {
+    assert_login_attrs(admin, "musenmingle").await;
+    create_sentinels(admin).await;
 
     let as_role = pool_as(
         db.options.clone().options([("search_path", "events")]),
@@ -287,18 +301,13 @@ async fn create_role_script_runs_as_non_superuser_owner() {
     as_owner.close().await;
 
     assert_musenmingle_confined(&db, &admin).await;
-    let api_attrs: (bool, bool, bool, bool, bool, bool, bool, bool) = sqlx::query_as(
-        "SELECT rolcanlogin, rolsuper, rolcreatedb, rolcreaterole, rolinherit, rolreplication, rolbypassrls,
-                has_schema_privilege('musenmingle_api', 'events', 'CREATE')
-           FROM pg_catalog.pg_roles WHERE rolname = 'musenmingle_api'",
-    )
-    .fetch_one(&admin)
-    .await
-    .unwrap();
-    assert_eq!(
-        api_attrs,
-        (true, false, false, false, false, false, false, false)
-    );
+    assert_login_attrs(&admin, "musenmingle_api").await;
+    let api_creates: bool =
+        sqlx::query_scalar("SELECT has_schema_privilege('musenmingle_api', 'events', 'CREATE')")
+            .fetch_one(&admin)
+            .await
+            .unwrap();
+    assert!(!api_creates);
 
     admin.close().await;
     let admin_url = db.admin_url.clone();
@@ -381,20 +390,8 @@ async fn api_role_reads_and_files_forms_but_cannot_change_anything_else() {
     assert!(pending.is_sorted());
 
     run_create_role(&admin).await;
-    let attrs: (bool, bool, bool, bool, bool, bool, bool) = sqlx::query_as(
-        "SELECT rolcanlogin, rolsuper, rolcreatedb, rolcreaterole, rolinherit, rolreplication, rolbypassrls
-           FROM pg_catalog.pg_roles WHERE rolname = 'musenmingle_api'",
-    )
-    .fetch_one(&admin)
-    .await
-    .unwrap();
-    assert_eq!(attrs, (true, false, false, false, false, false, false));
-    sqlx::raw_sql(
-        "CREATE SCHEMA other_app; CREATE TABLE other_app.secrets (x int); INSERT INTO other_app.secrets VALUES (1);",
-    )
-    .execute(&admin)
-    .await
-    .unwrap();
+    assert_login_attrs(&admin, musenmingle::db::API_ROLE).await;
+    create_sentinels(&admin).await;
 
     let owner = pool_as(
         db.options.clone().options([("search_path", "events")]),
@@ -539,6 +536,7 @@ async fn api_role_reads_and_files_forms_but_cannot_change_anything_else() {
         ("DROP TABLE events.site_suggestions", "drop a table"),
         ("DELETE FROM events._sqlx_migrations", "edit the migrations"),
         ("SELECT * FROM other_app.secrets", "read other schema"),
+        ("SELECT * FROM public.public_secrets", "read public table"),
         ("CREATE SCHEMA another", "create schema"),
     ] {
         let r = sqlx::raw_sql(sql).execute(&api).await;
