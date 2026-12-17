@@ -171,8 +171,6 @@ async fn run_create_role(pool: &PgPool) {
         .expect("create-role.sql rerun");
 }
 
-/// Checks the `musenmingle` role's attributes, then migrates AS the role and
-/// checks it cannot reach other schemas.
 /// Checks `role` can log in and has none of the attributes that would let it
 /// escape `events` (create-role.sql's confinement).
 async fn assert_login_attrs(admin: &PgPool, role: &str) {
@@ -202,6 +200,8 @@ async fn create_sentinels(admin: &PgPool) {
     .unwrap();
 }
 
+/// Checks the `musenmingle` role's attributes, then migrates AS the role and
+/// checks it cannot reach other schemas.
 async fn assert_musenmingle_confined(db: &TestDb, admin: &PgPool) {
     assert_login_attrs(admin, "musenmingle").await;
     create_sentinels(admin).await;
