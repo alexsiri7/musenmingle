@@ -43,9 +43,89 @@ pub mod web;
 /// Crate version, used in the bot User-Agent.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// Initialise `tracing` from `RUST_LOG` (default `info`).
+/// Initialise `tracing` from `RUST_LOG` (default `info`), with dependencies
+/// capped by [`log_filter`].
 pub fn init_tracing() {
-    use tracing_subscriber::EnvFilter;
-    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
-    let _ = tracing_subscriber::fmt().with_env_filter(filter).try_init();
+    use tracing_subscriber::prelude::*;
+    let env = tracing_subscriber::EnvFilter::try_from_default_env()
+        .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info"));
+    let _ = tracing_subscriber::registry()
+        .with(tracing_subscriber::fmt::layer().with_filter(log_filter(env)))
+        .try_init();
+}
+
+/// `env` intersected with a cap of `info` on every target outside our own
+/// crates, whatever `RUST_LOG` asks for: dependencies' debug and trace logs
+/// carry request URLs, and so the TfL key and visitors' coordinates.
+fn log_filter<S>(env: tracing_subscriber::EnvFilter) -> impl tracing_subscriber::layer::Filter<S>
+where
+    S: tracing::Subscriber,
+{
+    use tracing::level_filters::LevelFilter;
+    use tracing_subscriber::filter::{FilterExt, Targets};
+    let ours = Targets::new()
+        .with_default(LevelFilter::INFO)
+        .with_target("musenmingle", LevelFilter::TRACE);
+    env.and(ours)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::{Arc, Mutex};
+    use tracing_subscriber::prelude::*;
+
+    fn logged(rust_log: &str) -> String {
+        let buf = Arc::new(Mutex::new(Vec::new()));
+        let writer = {
+            let buf = buf.clone();
+            move || Captured(buf.clone())
+        };
+        let subscriber = tracing_subscriber::registry().with(
+            tracing_subscriber::fmt::layer()
+                .with_writer(writer)
+                .with_ansi(false)
+                .with_filter(log_filter(tracing_subscriber::EnvFilter::new(rust_log))),
+        );
+        tracing::subscriber::with_default(subscriber, || {
+            tracing::debug!(target: "reqwest::connect", "dep-debug app_key=SECRET");
+            tracing::trace!(target: "hyper_util::client", "dep-trace");
+            tracing::info!(target: "reqwest", "dep-info");
+            tracing::debug!(target: "musenmingle::transit", "app-debug");
+            tracing::debug!(target: "musenmingle_api", "bin-debug");
+        });
+        let out = buf.lock().unwrap().clone();
+        String::from_utf8(out).unwrap()
+    }
+
+    struct Captured(Arc<Mutex<Vec<u8>>>);
+
+    impl std::io::Write for Captured {
+        fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(b);
+            Ok(b.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn rust_log_cannot_raise_dependencies_past_info() {
+        for rust_log in ["trace", "debug", "reqwest=trace,hyper_util=trace,debug"] {
+            let out = logged(rust_log);
+            assert!(!out.contains("SECRET"), "{rust_log}: {out}");
+            assert!(!out.contains("dep-trace"), "{rust_log}: {out}");
+            assert!(out.contains("dep-info"), "{rust_log}: {out}");
+            assert!(out.contains("app-debug"), "{rust_log}: {out}");
+            assert!(out.contains("bin-debug"), "{rust_log}: {out}");
+        }
+    }
+
+    #[test]
+    fn rust_log_still_quietens_dependencies_and_us() {
+        let out = logged("warn");
+        assert!(!out.contains("dep-info"), "{out}");
+        assert!(!out.contains("app-debug"), "{out}");
+    }
 }

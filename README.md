@@ -852,7 +852,7 @@ does not migrate: it refuses to start while any migration is pending.
 | `CANONICAL_HOST` | api | unset → no redirect | Host that requests to `LEGACY_HOSTS` are redirected to (301 for GET/HEAD, 308 otherwise; path and query kept; `/healthz` never redirects) |
 | `LEGACY_HOSTS` | api | `thaleia.interstellarai.net` | Comma-separated old host names that redirect to `CANONICAL_HOST` |
 | `CORS_ORIGINS` | api | unset → no cross-origin access | Comma-separated browser origins allowed to call the API |
-| `RUST_LOG` | both | `info` | tracing filter |
+| `RUST_LOG` | both | `info` | tracing filter; dependencies log at most `info` whatever it says (their debug logs carry request URLs, so keys and coordinates), only `musenmingle` targets go further |
 | `RATE_LIMIT_MS` | ingest | `2000` | Min ms between requests to one host |
 | `RATE_LIMIT_OVERRIDES` | ingest | — | `host=ms,host=ms` per-host overrides |
 | `SOURCE_TIMEOUT_SECS` | ingest | `300` | Per-source fetch timeout (a source can ask for longer via `Source::fetch_timeout`, e.g. gasworks) |
