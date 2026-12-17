@@ -441,7 +441,11 @@ cron ─────▶ |  musenmingle-ingest   |        |       musenmingle-api
   `invalid`. Each client IP (stored only as an HMAC-SHA256 keyed by
   `SUGGESTION_IP_SALT` under a per-table label, so it differs from the
   contact form's hash of the same IP; IPv6 clients are grouped by /64) may make 5 stored submissions per hour and 20
-  per day, duplicates included; beyond that, 429 with `Retry-After`. The
+  per day, duplicates included; beyond that, 429 with `Retry-After`. All
+  clients together may store 200 suggestions, and separately 200 contact
+  requests, per London day (`events.form_row_quota`), since a client
+  holding an IPv6 /48 has ~65k /64s; past that, 429 until London midnight.
+  The
   URL is never fetched. GitHub issues and comments from both forms share a
   site-wide daily cap (`FORM_ISSUES_PER_DAY`, `src/issue_cap.rs`); site
   suggestions may use at most half of it (rounded down, so none at 1), so

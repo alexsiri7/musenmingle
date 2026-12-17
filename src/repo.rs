@@ -15,6 +15,7 @@ use crate::listing::{
 };
 use crate::matching::{self, MatchInput, TitleScore};
 use crate::model::{NewEvent, OverrideAction, RawEvent, SourceKind};
+use crate::suggestions::IpHashTable;
 
 #[derive(Debug, Clone, FromRow)]
 pub struct SourceRow {
@@ -3257,6 +3258,29 @@ pub async fn reserve_form_issue(pool: &PgPool, day: NaiveDate, per_day: i32) -> 
     .fetch_optional(pool)
     .await?;
     Ok(filed.is_some())
+}
+
+/// Take one of `form`'s `per_day` row slots for the London date `day`, in
+/// the transaction that stores the row (so a rollback gives it back); false
+/// when they are all taken.
+pub async fn reserve_form_row(
+    tx: &mut Transaction<'_, Postgres>,
+    form: IpHashTable,
+    day: NaiveDate,
+    per_day: i32,
+) -> sqlx::Result<bool> {
+    let stored: Option<i32> = sqlx::query_scalar(
+        "INSERT INTO events.form_row_quota (form, day, stored) SELECT $1, $2, 1 WHERE $3 > 0
+         ON CONFLICT (form, day) DO UPDATE SET stored = events.form_row_quota.stored + 1
+             WHERE events.form_row_quota.stored < $3
+         RETURNING stored",
+    )
+    .bind(form.name())
+    .bind(day)
+    .bind(per_day)
+    .fetch_optional(&mut **tx)
+    .await?;
+    Ok(stored.is_some())
 }
 
 /// Site suggestions and contact requests waiting for a GitHub issue.

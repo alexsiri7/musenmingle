@@ -351,6 +351,31 @@ async fn invalid_input_rerenders_and_rate_limit_applies() {
 }
 
 #[tokio::test]
+async fn daily_cap_on_stored_requests_covers_every_client() {
+    let Some(db) = TestDb::create("contact_daily_cap").await else {
+        return;
+    };
+    let pool = db.migrated_pool().await;
+    let app = app(&pool, None);
+    sqlx::query("INSERT INTO events.form_row_quota (form, day, stored) VALUES ($1, $2, $3)")
+        .bind("contact_requests")
+        .bind(musenmingle::normalise::london_date(Utc::now()))
+        .bind(contact::STORED_PER_DAY - 1)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let (status, _) = post(&app, body("other", "site1.org", "hi", "", "")).await;
+    assert_eq!(status, StatusCode::OK);
+    // Well within this client's own PER_HOUR.
+    let (status, html) = post(&app, body("other", "site2.org", "hi", "", "")).await;
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{html}");
+    assert_eq!(rows(&pool).await.len(), 1);
+    pool.close().await;
+    db.drop_db().await;
+}
+
+#[tokio::test]
 async fn github_down_leaves_pending_and_the_ingest_run_files_it() {
     let Some(db) = TestDb::create("contact_github_down").await else {
         return;

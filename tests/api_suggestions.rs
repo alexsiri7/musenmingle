@@ -26,7 +26,9 @@ use musenmingle::issue_cap::FormIssueCap;
 use musenmingle::notify::Notifier;
 use musenmingle::runner::Runner;
 use musenmingle::sources::SkipReason;
-use musenmingle::suggestions::{IpHashTable, MAX_NOTE_CHARS, RETRY_GRACE, Suggestions, ip_hash};
+use musenmingle::suggestions::{
+    IpHashTable, MAX_NOTE_CHARS, RETRY_GRACE, STORED_PER_DAY, Suggestions, ip_hash,
+};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tower::ServiceExt;
@@ -582,6 +584,58 @@ async fn ipv6_clients_share_a_rate_limit_per_64() {
     )
     .await;
     assert_eq!(status, StatusCode::CREATED, "{body}");
+    pool.close().await;
+    db.drop_db().await;
+}
+
+/// Sets the day's count of stored rows for `form` in `events.form_row_quota`.
+async fn set_stored_today(pool: &PgPool, form: &str, stored: i32) {
+    sqlx::query("INSERT INTO events.form_row_quota (form, day, stored) VALUES ($1, $2, $3)")
+        .bind(form)
+        .bind(musenmingle::normalise::london_date(Utc::now()))
+        .bind(stored)
+        .execute(pool)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn daily_cap_on_stored_suggestions_covers_every_client() {
+    let Some(db) = TestDb::create("daily_cap_on_stored_suggestions").await else {
+        return;
+    };
+    let pool = db.migrated_pool().await;
+    let config = SuggestionConfig {
+        trusted_proxies: 1,
+        ..Default::default()
+    };
+    let app = app(&pool, config, None);
+    set_stored_today(&pool, "site_suggestions", STORED_PER_DAY - 1).await;
+    set_stored_today(&pool, "contact_requests", contact::STORED_PER_DAY).await;
+
+    let (status, _, body) = post(
+        &app,
+        json!({ "url": "https://site1.org" }),
+        Some("2001:db8:0:1::1"),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    // A /64 that has stored nothing yet, from the same /48.
+    let (status, retry_after, body) = post(
+        &app,
+        json!({ "url": "https://site2.org" }),
+        Some("2001:db8:0:2::1"),
+    )
+    .await;
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{body}");
+    assert_eq!(body["status"], "rate_limited");
+    let retry_after = retry_after.unwrap();
+    assert!((1..=25 * 3600).contains(&retry_after), "{retry_after}");
+    assert_eq!(body["retry_after_secs"], retry_after);
+    assert_eq!(
+        rows(&pool).await,
+        vec![("site1.org".into(), "pending".into(), None)]
+    );
     pool.close().await;
     db.drop_db().await;
 }
