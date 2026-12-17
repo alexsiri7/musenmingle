@@ -29,10 +29,12 @@ use std::time::Duration;
 use chrono::{DateTime, Utc};
 use sqlx::PgPool;
 
-use crate::fetch::FetchContext;
+use crate::enrich::PageTexts;
+use crate::fetch::{CapturedPage, FetchContext};
 use crate::health::{HealthAction, HealthChecker, RunStats};
-use crate::model::NewEvent;
+use crate::model::{NewEvent, RawEvent};
 use crate::qa::rules::{self, Finding, RuleEvent};
+use crate::qa::{QaDue, QaTick};
 use crate::repo::{self, NewRun, SourceRow};
 use crate::sources::{SkipReason, Source};
 use crate::suggestions;
@@ -105,7 +107,7 @@ pub struct SourceRun {
     pub events: Vec<RunEvent>,
     /// Page texts of the stored listings, by event, for this ingest run's
     /// AI enrichment (issue #208; transient, never stored or logged).
-    pub page_texts: crate::enrich::PageTexts,
+    pub page_texts: PageTexts,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -138,86 +140,144 @@ impl Runner {
     async fn run_due(&self, now: DateTime<Utc>) -> anyhow::Result<Vec<SourceReport>> {
         let due = repo::due_sources(&self.pool, now).await?;
         tracing::info!(count = due.len(), "sources due");
+        let (reports, page_texts) = self.run_sources(due, now).await?;
+        self.after_run(now, &page_texts).await;
+        Ok(reports)
+    }
+
+    /// Run the due sources in turn, returning their reports and the page
+    /// texts of their stored listings (held only until this run's
+    /// enrichment pass, then dropped).
+    async fn run_sources(
+        &self,
+        due: Vec<SourceRow>,
+        now: DateTime<Utc>,
+    ) -> anyhow::Result<(Vec<SourceReport>, PageTexts)> {
         let mut reports = Vec::new();
-        let mut qa_tick = crate::qa::QaTick::default();
-        // Held only until this run's enrichment pass, then dropped.
-        let mut page_texts = crate::enrich::PageTexts::new();
+        let mut qa_tick = QaTick::default();
+        let mut page_texts = PageTexts::new();
         for row in due {
-            let source = match (self.factory)(&row) {
-                Ok(source) => source,
-                Err(reason) => {
-                    tracing::warn!(source = %row.key, %reason, "source cannot run; skipping");
-                    repo::record_skip(&self.pool, row.id, &reason.to_string(), now).await?;
-                    continue;
-                }
+            let Some(mut run) = self.run_one_source(&row, now, &mut qa_tick).await? else {
+                continue;
             };
-            let qa_due = match &self.qa {
-                Some(qa) => qa
-                    .plan(&self.pool, &row, source.as_ref(), now, &qa_tick)
-                    .await
-                    .unwrap_or_else(|e| {
-                        tracing::error!(source = %row.key, error = %e, "planning the scraper check failed");
-                        None
-                    }),
-                None => None,
-            };
-            if qa_due.is_some() {
-                self.ctx.start_capture();
-            }
-            let run = self.run_source(&row, source.as_ref(), now).await;
-            let captured = self.ctx.finish_capture();
-            let mut run = run?;
-            run.report.health = match self.health.check_source(&self.pool, &row).await {
-                Ok(a) => Some(a),
-                Err(e) => {
-                    tracing::error!(source = %row.key, error = %e, "health check failed");
-                    None
-                }
-            };
-            if run.report.ok {
-                let findings = self.qa_rules(&row, &run, now).await;
-                run.report.qa_findings = findings.len();
-                if let (Some(qa), Some(due)) = (&self.qa, qa_due) {
-                    let reason = due.reason.as_str();
-                    match qa
-                        .check(
-                            &self.pool,
-                            &self.ctx,
-                            &row,
-                            &run,
-                            captured,
-                            &findings,
-                            due,
-                            self.health.filer(),
-                            now,
-                            &mut qa_tick,
-                        )
-                        .await
-                    {
-                        Ok(o) => {
-                            tracing::info!(
-                                source = %row.key,
-                                reason,
-                                status = o.status,
-                                wrong = o.wrong,
-                                missed = o.missed,
-                                cost_usd = crate::enrich::usd(o.cost_usd),
-                                issue = ?o.issue,
-                                "scraper check finished"
-                            );
-                            run.report.qa_check = Some(o.status.to_string());
-                        }
-                        Err(e) => {
-                            tracing::error!(source = %row.key, error = %e, "scraper check failed")
-                        }
-                    }
-                }
-            }
             page_texts.extend(std::mem::take(&mut run.page_texts));
             let report = run.report;
             tracing::info!(?report, "source finished");
             reports.push(report);
         }
+        Ok((reports, page_texts))
+    }
+
+    /// Build, run and check one due source; `None` when it cannot be built
+    /// (the skip is recorded on the source).
+    async fn run_one_source(
+        &self,
+        row: &SourceRow,
+        now: DateTime<Utc>,
+        qa_tick: &mut QaTick,
+    ) -> anyhow::Result<Option<SourceRun>> {
+        let source = match (self.factory)(row) {
+            Ok(source) => source,
+            Err(reason) => {
+                tracing::warn!(source = %row.key, %reason, "source cannot run; skipping");
+                repo::record_skip(&self.pool, row.id, &reason.to_string(), now).await?;
+                return Ok(None);
+            }
+        };
+        let qa_due = self
+            .plan_scraper_check(row, source.as_ref(), now, qa_tick)
+            .await;
+        if qa_due.is_some() {
+            self.ctx.start_capture();
+        }
+        let run = self.run_source(row, source.as_ref(), now).await;
+        let captured = self.ctx.finish_capture();
+        let mut run = run?;
+        run.report.health = match self.health.check_source(&self.pool, row).await {
+            Ok(a) => Some(a),
+            Err(e) => {
+                tracing::error!(source = %row.key, error = %e, "health check failed");
+                None
+            }
+        };
+        if run.report.ok {
+            self.scraper_qa(row, &mut run, qa_due, captured, now, qa_tick)
+                .await;
+        }
+        Ok(Some(run))
+    }
+
+    /// Whether the AI scraper check is due on this source's run (a planning
+    /// failure is logged and counts as not due).
+    async fn plan_scraper_check(
+        &self,
+        row: &SourceRow,
+        source: &dyn Source,
+        now: DateTime<Utc>,
+        qa_tick: &QaTick,
+    ) -> Option<QaDue> {
+        let qa = self.qa.as_ref()?;
+        qa.plan(&self.pool, row, source, now, qa_tick)
+            .await
+            .unwrap_or_else(|e| {
+                tracing::error!(source = %row.key, error = %e, "planning the scraper check failed");
+                None
+            })
+    }
+
+    /// The scraper QA rules on a successful run and, when one is due, the AI
+    /// check of the pages it fetched; both record their result on the report.
+    async fn scraper_qa(
+        &self,
+        row: &SourceRow,
+        run: &mut SourceRun,
+        qa_due: Option<QaDue>,
+        captured: Vec<CapturedPage>,
+        now: DateTime<Utc>,
+        qa_tick: &mut QaTick,
+    ) {
+        let findings = self.qa_rules(row, run, now).await;
+        run.report.qa_findings = findings.len();
+        let (Some(qa), Some(due)) = (&self.qa, qa_due) else {
+            return;
+        };
+        let reason = due.reason.as_str();
+        let filer = self.health.filer();
+        let checked = qa
+            .check(
+                &self.pool, &self.ctx, row, run, captured, &findings, due, filer, now, qa_tick,
+            )
+            .await;
+        match checked {
+            Ok(o) => {
+                tracing::info!(
+                    source = %row.key,
+                    reason,
+                    status = o.status,
+                    wrong = o.wrong,
+                    missed = o.missed,
+                    cost_usd = crate::enrich::usd(o.cost_usd),
+                    issue = ?o.issue,
+                    "scraper check finished"
+                );
+                run.report.qa_check = Some(o.status.to_string());
+            }
+            Err(e) => tracing::error!(source = %row.key, error = %e, "scraper check failed"),
+        }
+    }
+
+    /// The maintenance passes after the sources' runs, in this order. Each
+    /// logs its own failure; none fails the tick.
+    async fn after_run(&self, now: DateTime<Utc>, page_texts: &PageTexts) {
+        self.apply_content_policy().await;
+        self.make_thumbnails(now).await;
+        self.enrich(now, page_texts).await;
+        self.file_pending_forms(now).await;
+        self.purge_form_data(now).await;
+        self.sync_derived_facets(now).await;
+    }
+
+    async fn apply_content_policy(&self) {
         match repo::enforce_content_policy(&self.pool).await {
             Ok(r) if r != repo::PolicyReport::default() => {
                 tracing::info!(report = ?r, "content policy applied to stored rows")
@@ -225,6 +285,9 @@ impl Runner {
             Ok(_) => {}
             Err(e) => tracing::error!(error = %e, "content policy pass failed"),
         }
+    }
+
+    async fn make_thumbnails(&self, now: DateTime<Utc>) {
         match thumbs::run(&self.pool, &self.ctx, &ThumbConfig::default(), now).await {
             Ok(r) => tracing::info!(
                 made = r.made,
@@ -236,6 +299,11 @@ impl Runner {
         }
         // Thumbnail fetches may report soft errors; they are not source errors.
         let _ = self.ctx.take_errors();
+    }
+
+    /// Keep AI fields in step with the stored facts, then (with a Requesty
+    /// key) run the enrichment and embedding pass.
+    async fn enrich(&self, now: DateTime<Utc>, page_texts: &PageTexts) {
         match crate::enrich::sync(&self.pool, now).await {
             Ok(r) if r != crate::enrich::SyncReport::default() => {
                 tracing::info!(report = ?r, "AI fields synced with stored facts")
@@ -243,53 +311,62 @@ impl Runner {
             Ok(_) => {}
             Err(e) => tracing::error!(error = %e, "AI field sync failed"),
         }
-        if let Some(enricher) = &self.enrich {
-            match enricher.run(&self.pool, now, &page_texts).await {
-                Ok(r) => tracing::info!(
-                    model = %enricher.config.model,
-                    queued = r.queued,
-                    enriched = r.enriched,
-                    failed = r.failed,
-                    calls = r.calls,
-                    tokens_in = r.tokens_in,
-                    tokens_out = r.tokens_out,
-                    cost_usd = crate::enrich::usd(r.cost_usd),
-                    spent_today_usd = crate::enrich::usd(r.spent_today_usd),
-                    embedded = r.embedded,
-                    stopped = ?r.stopped,
-                    "enrichment pass finished"
-                ),
-                Err(e) => tracing::error!(error = %e, "enrichment pass failed"),
-            }
+        let Some(enricher) = &self.enrich else {
+            return;
+        };
+        match enricher.run(&self.pool, now, page_texts).await {
+            Ok(r) => tracing::info!(
+                model = %enricher.config.model,
+                queued = r.queued,
+                enriched = r.enriched,
+                failed = r.failed,
+                calls = r.calls,
+                tokens_in = r.tokens_in,
+                tokens_out = r.tokens_out,
+                cost_usd = crate::enrich::usd(r.cost_usd),
+                spent_today_usd = crate::enrich::usd(r.spent_today_usd),
+                embedded = r.embedded,
+                stopped = ?r.stopped,
+                "enrichment pass finished"
+            ),
+            Err(e) => tracing::error!(error = %e, "enrichment pass failed"),
         }
-        if let Some(filer) = self.health.filer() {
-            let per_day = self.form_issues.per_day;
-            let mut capped = false;
-            // Contact requests first: they may carry removal requests.
-            match crate::contact::file_pending(&self.pool, filer, now, per_day).await {
-                Ok((delivered, held)) => {
-                    capped |= held;
-                    if delivered > 0 {
-                        tracing::info!(count = delivered, "filed pending contact requests");
-                    }
-                }
-                Err(e) => tracing::error!(error = %e, "filing pending contact requests failed"),
-            }
-            match suggestions::file_pending(&self.pool, filer, now, per_day).await {
-                Ok((filed, held)) => {
-                    capped |= held;
-                    if !filed.is_empty() {
-                        tracing::info!(issues = ?filed, "filed pending site suggestions");
-                    }
-                }
-                Err(e) => tracing::error!(error = %e, "filing pending site suggestions failed"),
-            }
-            self.form_issues.digest(&self.pool, now, capped).await;
-        } else {
+    }
+
+    /// File the contact requests and site suggestions the API left pending,
+    /// within the forms' daily cap, then send the owner's digest.
+    async fn file_pending_forms(&self, now: DateTime<Utc>) {
+        let Some(filer) = self.health.filer() else {
             tracing::warn!(
                 "no GitHub filer configured; pending site suggestions and contact requests will not be filed"
             );
+            return;
+        };
+        let per_day = self.form_issues.per_day;
+        let mut capped = false;
+        // Contact requests first: they may carry removal requests.
+        match crate::contact::file_pending(&self.pool, filer, now, per_day).await {
+            Ok((delivered, held)) => {
+                capped |= held;
+                if delivered > 0 {
+                    tracing::info!(count = delivered, "filed pending contact requests");
+                }
+            }
+            Err(e) => tracing::error!(error = %e, "filing pending contact requests failed"),
         }
+        match suggestions::file_pending(&self.pool, filer, now, per_day).await {
+            Ok((filed, held)) => {
+                capped |= held;
+                if !filed.is_empty() {
+                    tracing::info!(issues = ?filed, "filed pending site suggestions");
+                }
+            }
+            Err(e) => tracing::error!(error = %e, "filing pending site suggestions failed"),
+        }
+        self.form_issues.digest(&self.pool, now, capped).await;
+    }
+
+    async fn purge_form_data(&self, now: DateTime<Utc>) {
         match repo::purge_form_submissions(&self.pool, now).await {
             Ok(r) if r == repo::FormPurge::default() => {}
             Ok(r) => tracing::info!(
@@ -299,8 +376,21 @@ impl Runner {
             ),
             Err(e) => tracing::error!(error = %e, "purging expired form data failed"),
         }
-        // Venues first: it fills events' missing coordinates, which the
-        // borough sync then reads.
+    }
+
+    /// Venues first: their sync fills events' missing coordinates, which the
+    /// borough sync then reads.
+    async fn sync_derived_facets(&self, now: DateTime<Utc>) {
+        self.sync_venues(now).await;
+        log_sync("venue types", repo::sync_venue_types(&self.pool).await);
+        log_sync("boroughs", repo::sync_boroughs(&self.pool).await);
+        log_sync("music subtags", repo::sync_music_tags(&self.pool).await);
+        log_sync("memberships", repo::sync_memberships(&self.pool).await);
+    }
+
+    /// The venue sync, then (when configured) venue geocoding and the
+    /// venue-location alert.
+    async fn sync_venues(&self, now: DateTime<Utc>) {
         match repo::sync_venues(&self.pool).await {
             Ok(r) if r == repo::VenueSync::default() => {}
             Ok(r) => tracing::info!(
@@ -312,39 +402,19 @@ impl Runner {
             ),
             Err(e) => tracing::error!(error = %e, "syncing venues failed"),
         }
-        if let Some(checks) = &self.venues {
-            match checks.run(&self.pool, &self.ctx, now).await {
-                Ok(r) => tracing::info!(
-                    geocoded = r.geocoded,
-                    not_found = r.not_found,
-                    failed = r.failed,
-                    missing = r.missing.len(),
-                    "venue locations checked"
-                ),
-                Err(e) => tracing::error!(error = %e, "checking venue locations failed"),
-            }
+        let Some(checks) = &self.venues else {
+            return;
+        };
+        match checks.run(&self.pool, &self.ctx, now).await {
+            Ok(r) => tracing::info!(
+                geocoded = r.geocoded,
+                not_found = r.not_found,
+                failed = r.failed,
+                missing = r.missing.len(),
+                "venue locations checked"
+            ),
+            Err(e) => tracing::error!(error = %e, "checking venue locations failed"),
         }
-        match repo::sync_venue_types(&self.pool).await {
-            Ok(0) => {}
-            Ok(n) => tracing::info!(count = n, "venue types updated"),
-            Err(e) => tracing::error!(error = %e, "updating venue types failed"),
-        }
-        match repo::sync_boroughs(&self.pool).await {
-            Ok(0) => {}
-            Ok(n) => tracing::info!(count = n, "boroughs updated"),
-            Err(e) => tracing::error!(error = %e, "updating boroughs failed"),
-        }
-        match repo::sync_music_tags(&self.pool).await {
-            Ok(0) => {}
-            Ok(n) => tracing::info!(count = n, "music subtags updated"),
-            Err(e) => tracing::error!(error = %e, "updating music subtags failed"),
-        }
-        match repo::sync_memberships(&self.pool).await {
-            Ok(0) => {}
-            Ok(n) => tracing::info!(count = n, "memberships updated"),
-            Err(e) => tracing::error!(error = %e, "updating memberships failed"),
-        }
-        Ok(reports)
     }
 
     /// Apply the scraper QA rules to a successful run and store their hits
@@ -414,107 +484,143 @@ impl Runner {
     ) -> anyhow::Result<SourceRun> {
         let started_at = Utc::now();
         let _ = self.ctx.take_errors();
-        let mut errors: Vec<String> = Vec::new();
-        let (mut found, mut created, mut skipped) = (0i32, 0i32, 0i32);
-        let mut events: Vec<RunEvent> = Vec::new();
-        let mut page_texts = crate::enrich::PageTexts::new();
-
-        let timeout = source
-            .fetch_timeout()
-            .map_or(self.source_timeout, |t| t.max(self.source_timeout));
-        let fetched = tokio::time::timeout(timeout, source.fetch(&self.ctx)).await;
-        let ok = match fetched {
-            Err(_) => {
-                errors.push(format!("timed out after {timeout:?}"));
-                false
-            }
-            Ok(Err(e)) => {
-                errors.push(format!("fetch failed: {e}"));
-                false
-            }
-            Ok(Ok(raws)) => {
-                for raw in &raws {
-                    match source.normalise(raw) {
-                        Ok(None) => skipped += 1,
-                        Ok(Some(ev)) => {
-                            let run_event = |kept| RunEvent {
-                                source_event_id: raw.source_event_id.clone(),
-                                source_url: raw.source_url.clone(),
-                                event: ev.clone(),
-                                kept,
-                            };
-                            let last = ev.ends_at.unwrap_or(ev.starts_at);
-                            if last < now - PAST_GRACE {
-                                skipped += 1;
-                                events.push(run_event(false));
-                                continue;
-                            }
-                            match repo::upsert_listing(&self.pool, row.id, &ev, raw).await {
-                                Ok((o, page)) => {
-                                    if let Some(page) = page {
-                                        page_texts.insert(o.event_id, page);
-                                    }
-                                    found += 1;
-                                    created += i32::from(o.created);
-                                    events.push(run_event(true));
-                                }
-                                Err(e) => {
-                                    errors.push(format!("upsert {}: {e}", raw.source_event_id));
-                                    events.push(run_event(false));
-                                }
-                            }
-                        }
-                        Err(e) => errors.push(format!("normalise {}: {e}", raw.source_event_id)),
-                    }
-                }
-                true
-            }
-        };
-        errors.extend(self.ctx.take_errors());
-
-        let error_summary = if errors.is_empty() {
-            None
-        } else {
-            let mut s = errors
-                .iter()
-                .take(10)
-                .cloned()
-                .collect::<Vec<_>>()
-                .join("\n");
-            if errors.len() > 10 {
-                s.push_str(&format!("\n… and {} more", errors.len() - 10));
-            }
-            Some(s)
-        };
-        let n_errors = i32::try_from(errors.len()).unwrap_or(i32::MAX);
+        let mut ingest = self.ingest(row, source, now).await;
+        ingest.errors.extend(self.ctx.take_errors());
+        let n_errors = i32::try_from(ingest.errors.len()).unwrap_or(i32::MAX);
         let run_id = repo::record_run(
             &self.pool,
             &NewRun {
                 source_id: row.id,
                 started_at,
                 finished_at: Utc::now(),
-                events_found: found,
+                events_found: ingest.found,
                 errors: n_errors,
-                error_summary,
-                ok,
+                error_summary: error_summary(&ingest.errors),
+                ok: ingest.ok,
             },
         )
         .await?;
         Ok(SourceRun {
             report: SourceReport {
                 key: row.key.clone(),
-                ok,
-                events_found: found,
-                created,
-                skipped,
+                ok: ingest.ok,
+                events_found: ingest.found,
+                created: ingest.created,
+                skipped: ingest.skipped,
                 errors: n_errors,
                 health: None,
                 qa_findings: 0,
                 qa_check: None,
             },
             run_id,
-            events,
-            page_texts,
+            events: ingest.events,
+            page_texts: ingest.page_texts,
         })
+    }
+
+    /// Fetch a source within its timeout, then normalise and store what it
+    /// returned.
+    async fn ingest(&self, row: &SourceRow, source: &dyn Source, now: DateTime<Utc>) -> Ingest {
+        let mut ingest = Ingest::default();
+        let timeout = source
+            .fetch_timeout()
+            .map_or(self.source_timeout, |t| t.max(self.source_timeout));
+        match tokio::time::timeout(timeout, source.fetch(&self.ctx)).await {
+            Err(_) => ingest.errors.push(format!("timed out after {timeout:?}")),
+            Ok(Err(e)) => ingest.errors.push(format!("fetch failed: {e}")),
+            Ok(Ok(raws)) => {
+                ingest.ok = true;
+                for raw in &raws {
+                    self.store_raw(row, source, raw, now, &mut ingest).await;
+                }
+            }
+        }
+        ingest
+    }
+
+    /// Normalise one fetched item and upsert it, unless it is out of scope
+    /// or past.
+    async fn store_raw(
+        &self,
+        row: &SourceRow,
+        source: &dyn Source,
+        raw: &RawEvent,
+        now: DateTime<Utc>,
+        ingest: &mut Ingest,
+    ) {
+        let ev = match source.normalise(raw) {
+            Ok(Some(ev)) => ev,
+            Ok(None) => {
+                ingest.skipped += 1;
+                return;
+            }
+            Err(e) => {
+                let id = &raw.source_event_id;
+                ingest.errors.push(format!("normalise {id}: {e}"));
+                return;
+            }
+        };
+        let last = ev.ends_at.unwrap_or(ev.starts_at);
+        let kept = if last < now - PAST_GRACE {
+            ingest.skipped += 1;
+            false
+        } else {
+            match repo::upsert_listing(&self.pool, row.id, &ev, raw).await {
+                Ok((o, page)) => {
+                    if let Some(page) = page {
+                        ingest.page_texts.insert(o.event_id, page);
+                    }
+                    ingest.found += 1;
+                    ingest.created += i32::from(o.created);
+                    true
+                }
+                Err(e) => {
+                    let id = &raw.source_event_id;
+                    ingest.errors.push(format!("upsert {id}: {e}"));
+                    false
+                }
+            }
+        };
+        ingest.events.push(RunEvent {
+            source_event_id: raw.source_event_id.clone(),
+            source_url: raw.source_url.clone(),
+            event: ev,
+            kept,
+        });
+    }
+}
+
+/// What a source's fetch, normalise and upsert produced, before its run is
+/// recorded.
+#[derive(Default)]
+struct Ingest {
+    /// The fetch succeeded (within its timeout).
+    ok: bool,
+    found: i32,
+    created: i32,
+    skipped: i32,
+    errors: Vec<String>,
+    events: Vec<RunEvent>,
+    page_texts: PageTexts,
+}
+
+/// The first ten errors of a run, one per line, and how many more there were.
+fn error_summary(errors: &[String]) -> Option<String> {
+    if errors.is_empty() {
+        return None;
+    }
+    let mut s = errors[..errors.len().min(10)].join("\n");
+    if errors.len() > 10 {
+        s.push_str(&format!("\n… and {} more", errors.len() - 10));
+    }
+    Some(s)
+}
+
+/// Log a derived-facet sync's count of updated rows (`what` names them).
+fn log_sync(what: &str, result: sqlx::Result<u64>) {
+    match result {
+        Ok(0) => {}
+        Ok(n) => tracing::info!(count = n, "{what} updated"),
+        Err(e) => tracing::error!(error = %e, "updating {what} failed"),
     }
 }
