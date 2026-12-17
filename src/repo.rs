@@ -378,29 +378,31 @@ where
 }
 
 /// The key (`crate::venues::Resolver`) of the venue a listing's venue name
-/// belongs to, if any.
+/// belongs to, if any, with the resolver to match venue rows by
+/// (`crate::venues::find_venue`).
 async fn venue_key_tx(
     tx: &mut Transaction<'_, Postgres>,
     venue: Option<&str>,
-) -> sqlx::Result<Option<String>> {
+) -> sqlx::Result<Option<(String, crate::venues::Resolver)>> {
     if venue.is_none_or(|v| v.trim().is_empty()) {
         return Ok(None);
     }
-    Ok(match venue_resolver(&mut **tx).await?.resolve(venue) {
-        crate::venues::Resolved::Venue(key) => Some(key),
+    let resolver = venue_resolver(&mut **tx).await?;
+    Ok(match resolver.resolve(venue) {
+        crate::venues::Resolved::Venue(key) => Some((key, resolver)),
         crate::venues::Resolved::None => None,
     })
 }
 
-/// Coordinates for a venue from `events.venues`, matched on the normalised
-/// venue name (`normalise::normalise_venue_for_key`, the dedupe key's venue
-/// part) through `events.venue_aliases`. The table is small (one row per
-/// venue), so it is read whole.
+/// Coordinates for a venue from `events.venues`: the oldest row with
+/// coordinates whose own name leads to the same venue through
+/// `events.venue_aliases` (`crate::venues::find_venue`). The table is small
+/// (one row per venue), so it is read whole.
 async fn venue_coords_tx(
     tx: &mut Transaction<'_, Postgres>,
     venue: Option<&str>,
 ) -> sqlx::Result<Option<(f64, f64)>> {
-    let Some(key) = venue_key_tx(tx, venue).await? else {
+    let Some((key, resolver)) = venue_key_tx(tx, venue).await? else {
         return Ok(None);
     };
     let rows: Vec<(String, f64, f64)> = sqlx::query_as(
@@ -408,10 +410,7 @@ async fn venue_coords_tx(
     )
     .fetch_all(&mut **tx)
     .await?;
-    Ok(rows
-        .into_iter()
-        .find(|(name, _, _)| crate::normalise::normalise_venue_for_key(Some(name)) == key)
-        .map(|(_, lat, lng)| (lat, lng)))
+    Ok(crate::venues::find_venue(&resolver, &key, rows, |r| &r.0).map(|(_, lat, lng)| (lat, lng)))
 }
 
 /// What [`sync_venues`] changed.
@@ -428,170 +427,63 @@ pub struct VenueSync {
     pub located: u64,
 }
 
-#[derive(FromRow)]
-struct VenueRow {
-    id: i64,
-    name: String,
-    slug: Option<String>,
-    address: Option<String>,
-    postcode: Option<String>,
-    lat: Option<f64>,
-    lng: Option<f64>,
-    borough: Option<String>,
-    opening_hours: Option<serde_json::Value>,
-}
-
 /// Venues as first-class objects (#204; see the `first_class_venues`
 /// migration): create a venue for every venue name on the events that has
 /// none, link every event to its venue (`venue_id`), fill venues' missing
 /// slug/address/postcode/coordinates/hours (from their events and
 /// `events.venue_hours`), their borough from their coordinates, and events'
-/// missing coordinates from their venue. Deterministic, idempotent, one
-/// transaction; runs after each ingest run (before the borough sync).
+/// missing coordinates from their venue. The rules are
+/// [`crate::venues::plan_sync`]; this loads and applies them.
+/// Deterministic, idempotent, one transaction; runs after each ingest run
+/// (before the borough sync).
 pub async fn sync_venues(pool: &PgPool) -> sqlx::Result<VenueSync> {
-    use std::collections::{BTreeMap, HashMap};
-    type EventRow = (
-        Uuid,
-        Option<String>,
-        Option<String>,
-        Option<f64>,
-        Option<f64>,
-        Option<i64>,
-    );
+    use crate::venues::{EventVenueRecord, VenueHoursRecord, VenueRecord, VenueRef};
 
-    let mut out = VenueSync::default();
     let mut tx = pool.begin().await?;
     // One sync at a time (the ingest lock already ensures it; this is cheap).
     sqlx::query("LOCK TABLE events.venues IN SHARE ROW EXCLUSIVE MODE")
         .execute(&mut *tx)
         .await?;
     let resolver = venue_resolver(&mut *tx).await?;
-    let mut venues: Vec<VenueRow> = sqlx::query_as(
+    let venues: Vec<VenueRecord> = sqlx::query_as(
         "SELECT id, name, slug, address, postcode, lat, lng, borough, opening_hours
          FROM events.venues ORDER BY id",
     )
     .fetch_all(&mut *tx)
     .await?;
-    let events: Vec<EventRow> = sqlx::query_as(
+    let events: Vec<EventVenueRecord> = sqlx::query_as(
         "SELECT id, venue_name, address, lat, lng, venue_id FROM events.events ORDER BY id",
     )
     .fetch_all(&mut *tx)
     .await?;
-    let hours: Vec<(String, serde_json::Value, String)> = sqlx::query_as(
+    let hours: Vec<VenueHoursRecord> = sqlx::query_as(
         "SELECT name, opening_hours, hours_source FROM events.venue_hours ORDER BY id",
     )
     .fetch_all(&mut *tx)
     .await?;
+    let plan = crate::venues::plan_sync(&venues, &events, &hours, &resolver);
 
-    // Venue key -> index in `venues` (the oldest row wins a shared key).
-    let mut by_key: HashMap<String, usize> = HashMap::new();
-    for (i, v) in venues.iter().enumerate() {
-        by_key
-            .entry(crate::normalise::normalise_venue_for_key(Some(&v.name)))
-            .or_insert(i);
-    }
-    // Events grouped by venue key (sorted, so creation order is stable).
-    let mut groups: BTreeMap<String, Vec<usize>> = BTreeMap::new();
-    for (i, e) in events.iter().enumerate() {
-        if let crate::venues::Resolved::Venue(key) = resolver.resolve(e.1.as_deref()) {
-            groups.entry(key).or_default().push(i);
-        }
-    }
-    let group_names = |idx: &[usize]| {
-        crate::venues::most_common(idx.iter().filter_map(|&i| events[i].1.as_deref()))
-            .map(str::to_string)
-    };
-    let group_address = |idx: &[usize]| {
-        crate::venues::most_common(idx.iter().filter_map(|&i| events[i].2.as_deref()))
-            .map(str::to_string)
-    };
-    let group_point = |idx: &[usize]| {
-        crate::venues::most_common_point(idx.iter().filter_map(|&i| events[i].3.zip(events[i].4)))
-    };
-
-    // 1. Create the missing venues.
-    for (key, idx) in &groups {
-        if by_key.contains_key(key) {
-            continue;
-        }
-        let Some(name) = group_names(idx) else {
-            continue;
-        };
-        let point = group_point(idx);
-        let row: VenueRow = sqlx::query_as(
+    let mut new_ids = Vec::with_capacity(plan.create.len());
+    for v in &plan.create {
+        let id: i64 = sqlx::query_scalar(
             "INSERT INTO events.venues (name, address, lat, lng, coords_source)
              VALUES ($1, $2, $3, $4, CASE WHEN $3::float8 IS NOT NULL THEN 'listing' END)
-             RETURNING id, name, slug, address, postcode, lat, lng, borough, opening_hours",
+             RETURNING id",
         )
-        .bind(&name)
-        .bind(group_address(idx))
-        .bind(point.map(|p| p.0))
-        .bind(point.map(|p| p.1))
+        .bind(&v.name)
+        .bind(&v.address)
+        .bind(v.point.map(|p| p.0))
+        .bind(v.point.map(|p| p.1))
         .fetch_one(&mut *tx)
         .await?;
-        by_key.insert(key.clone(), venues.len());
-        venues.push(row);
-        out.created += 1;
+        new_ids.push(id);
     }
+    let id_of = |venue: VenueRef| match venue {
+        VenueRef::Existing(id) => id,
+        VenueRef::New(i) => new_ids[i],
+    };
 
-    // 2. Fill each venue's gaps.
-    let mut hours_by_key: HashMap<String, (&serde_json::Value, &str)> = HashMap::new();
-    for (name, h, src) in &hours {
-        if let crate::venues::Resolved::Venue(key) = resolver.resolve(Some(name)) {
-            hours_by_key.entry(key).or_insert((h, src.as_str()));
-        }
-    }
-    let mut slugs: std::collections::HashSet<String> =
-        venues.iter().filter_map(|v| v.slug.clone()).collect();
-    let key_of: HashMap<i64, String> = by_key
-        .iter()
-        .map(|(k, &i)| (venues[i].id, k.clone()))
-        .collect();
-    for v in &mut venues {
-        let key = key_of.get(&v.id).cloned();
-        let idx: &[usize] = key
-            .as_ref()
-            .and_then(|k| groups.get(k))
-            .map(Vec::as_slice)
-            .unwrap_or_default();
-        let slug = match &v.slug {
-            Some(_) => None,
-            None => {
-                let s = crate::venues::unique_slug(&crate::venues::slugify(&v.name), |s| {
-                    slugs.contains(s)
-                });
-                slugs.insert(s.clone());
-                Some(s)
-            }
-        };
-        let address = v.address.is_none().then(|| group_address(idx)).flatten();
-        let postcode = match (&v.postcode, address.as_deref().or(v.address.as_deref())) {
-            (None, Some(a)) => crate::venues::postcode(a),
-            _ => None,
-        };
-        let point = v.lat.is_none().then(|| group_point(idx)).flatten();
-        let (lat, lng) = match point {
-            Some(p) => (Some(p.0), Some(p.1)),
-            None => (v.lat, v.lng),
-        };
-        let borough = crate::borough::of(lat, lng).map(str::to_string);
-        let borough_changed = borough != v.borough;
-        let hours = match (
-            &v.opening_hours,
-            key.as_ref().and_then(|k| hours_by_key.get(k)),
-        ) {
-            (None, Some(h)) => Some(*h),
-            _ => None,
-        };
-        if slug.is_none()
-            && address.is_none()
-            && postcode.is_none()
-            && point.is_none()
-            && !borough_changed
-            && hours.is_none()
-        {
-            continue;
-        }
+    for f in &plan.fill {
         sqlx::query(
             "UPDATE events.venues SET
                 slug = COALESCE(slug, $2),
@@ -607,49 +499,30 @@ pub async fn sync_venues(pool: &PgPool) -> sqlx::Result<VenueSync> {
                 updated_at = now()
              WHERE id = $1",
         )
-        .bind(v.id)
-        .bind(&slug)
-        .bind(&address)
-        .bind(&postcode)
-        .bind(point.map(|p| p.0))
-        .bind(point.map(|p| p.1))
-        .bind(&borough)
-        .bind(hours.map(|h| h.0))
-        .bind(hours.map(|h| h.1))
+        .bind(id_of(f.venue))
+        .bind(&f.slug)
+        .bind(&f.address)
+        .bind(&f.postcode)
+        .bind(f.point.map(|p| p.0))
+        .bind(f.point.map(|p| p.1))
+        .bind(&f.borough)
+        .bind(f.hours.as_ref().map(|h| &h.0))
+        .bind(f.hours.as_ref().map(|h| h.1.as_str()))
         .execute(&mut *tx)
         .await?;
-        (v.lat, v.lng) = (lat, lng);
-        out.updated += 1;
     }
 
-    // 3. Link events to their venues, and locate the ones without a point.
-    let (mut ids, mut venue_ids) = (Vec::new(), Vec::<Option<i64>>::new());
-    let (mut loc_ids, mut lats, mut lngs) = (Vec::new(), Vec::new(), Vec::new());
-    for (key, idx) in &groups {
-        let Some(v) = by_key.get(key).map(|&i| &venues[i]) else {
-            continue;
-        };
-        for &i in idx {
-            let e = &events[i];
-            if e.5 != Some(v.id) {
-                ids.push(e.0);
-                venue_ids.push(Some(v.id));
-            }
-            if let (None, Some(lat), Some(lng)) = (e.3, v.lat, v.lng) {
-                loc_ids.push(e.0);
-                lats.push(lat);
-                lngs.push(lng);
-            }
-        }
-    }
-    let grouped: std::collections::HashSet<usize> = groups.values().flatten().copied().collect();
-    for (i, e) in events.iter().enumerate() {
-        if e.5.is_some() && !grouped.contains(&i) {
-            ids.push(e.0);
-            venue_ids.push(None);
-        }
-    }
-    if !ids.is_empty() {
+    let mut out = VenueSync {
+        created: plan.create.len(),
+        updated: plan.fill.len(),
+        ..VenueSync::default()
+    };
+    if !plan.links.is_empty() {
+        let (ids, venue_ids): (Vec<Uuid>, Vec<Option<i64>>) = plan
+            .links
+            .iter()
+            .map(|&(id, venue)| (id, venue.map(id_of)))
+            .unzip();
         out.linked = sqlx::query(
             "UPDATE events.events ev SET venue_id = u.v
              FROM unnest($1::uuid[], $2::int8[]) AS u(id, v) WHERE ev.id = u.id",
@@ -660,7 +533,10 @@ pub async fn sync_venues(pool: &PgPool) -> sqlx::Result<VenueSync> {
         .await?
         .rows_affected();
     }
-    if !loc_ids.is_empty() {
+    if !plan.locate.is_empty() {
+        let loc_ids: Vec<Uuid> = plan.locate.iter().map(|l| l.0).collect();
+        let lats: Vec<f64> = plan.locate.iter().map(|l| l.1).collect();
+        let lngs: Vec<f64> = plan.locate.iter().map(|l| l.2).collect();
         out.located = sqlx::query(
             "UPDATE events.events ev SET lat = u.lat, lng = u.lng
              FROM unnest($1::uuid[], $2::float8[], $3::float8[]) AS u(id, lat, lng)
@@ -1302,7 +1178,7 @@ async fn set_venue_hours_tx(
     hours: &crate::hours::OpeningHours,
     raw: &RawEvent,
 ) -> sqlx::Result<()> {
-    let Some(key) = venue_key_tx(tx, venue).await? else {
+    let Some((key, resolver)) = venue_key_tx(tx, venue).await? else {
         return Ok(());
     };
     let rows: Vec<(i64, String)> = sqlx::query_as(
@@ -1310,10 +1186,7 @@ async fn set_venue_hours_tx(
     )
     .fetch_all(&mut **tx)
     .await?;
-    let resolver = venue_resolver(&mut **tx).await?;
-    let Some((id, _)) = rows.into_iter().find(|(_, name)| {
-        resolver.resolve(Some(name)) == crate::venues::Resolved::Venue(key.clone())
-    }) else {
+    let Some((id, _)) = crate::venues::find_venue(&resolver, &key, rows, |r| &r.1) else {
         return Ok(());
     };
     let host = raw
@@ -1345,7 +1218,7 @@ async fn venue_hours_tx(
     tx: &mut Transaction<'_, Postgres>,
     venue: Option<&str>,
 ) -> sqlx::Result<Option<serde_json::Value>> {
-    let Some(key) = venue_key_tx(tx, venue).await? else {
+    let Some((key, resolver)) = venue_key_tx(tx, venue).await? else {
         return Ok(None);
     };
     let rows: Vec<(String, serde_json::Value)> = sqlx::query_as(
@@ -1358,13 +1231,7 @@ async fn venue_hours_tx(
     )
     .fetch_all(&mut **tx)
     .await?;
-    let resolver = venue_resolver(&mut **tx).await?;
-    Ok(rows
-        .into_iter()
-        .find(|(name, _)| {
-            resolver.resolve(Some(name)) == crate::venues::Resolved::Venue(key.clone())
-        })
-        .map(|(_, h)| h))
+    Ok(crate::venues::find_venue(&resolver, &key, rows, |r| &r.0).map(|(_, h)| h))
 }
 
 async fn key_holder(
