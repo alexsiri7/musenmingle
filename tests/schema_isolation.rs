@@ -171,19 +171,26 @@ async fn run_create_role(pool: &PgPool) {
         .expect("create-role.sql rerun");
 }
 
-/// Checks the `musenmingle` role's attributes, then migrates AS the role and
-/// checks it cannot reach other schemas.
-async fn assert_musenmingle_confined(db: &TestDb, admin: &PgPool) {
+/// Checks `role` can log in and has none of the attributes that would let it
+/// escape `events` (create-role.sql's confinement).
+async fn assert_login_attrs(admin: &PgPool, role: &str) {
     let attrs: (bool, bool, bool, bool, bool, bool, bool) = sqlx::query_as(
         "SELECT rolcanlogin, rolsuper, rolcreatedb, rolcreaterole, rolinherit, rolreplication, rolbypassrls
-           FROM pg_catalog.pg_roles WHERE rolname = 'musenmingle'",
+           FROM pg_catalog.pg_roles WHERE rolname = $1",
     )
+    .bind(role)
     .fetch_one(admin)
     .await
     .unwrap();
-    assert_eq!(attrs, (true, false, false, false, false, false, false));
+    assert_eq!(
+        attrs,
+        (true, false, false, false, false, false, false),
+        "{role}"
+    );
+}
 
-    // A sentinel table in another schema the role must not see.
+/// Sentinel tables in other schemas the roles must not see.
+async fn create_sentinels(admin: &PgPool) {
     sqlx::raw_sql(
         "CREATE SCHEMA other_app; CREATE TABLE other_app.secrets (x int); INSERT INTO other_app.secrets VALUES (1);
          CREATE TABLE public.public_secrets (x int);",
@@ -191,6 +198,13 @@ async fn assert_musenmingle_confined(db: &TestDb, admin: &PgPool) {
     .execute(admin)
     .await
     .unwrap();
+}
+
+/// Checks the `musenmingle` role's attributes, then migrates AS the role and
+/// checks it cannot reach other schemas.
+async fn assert_musenmingle_confined(db: &TestDb, admin: &PgPool) {
+    assert_login_attrs(admin, "musenmingle").await;
+    create_sentinels(admin).await;
 
     let as_role = pool_as(
         db.options.clone().options([("search_path", "events")]),
@@ -260,9 +274,9 @@ async fn create_role_script_runs_as_non_superuser_owner() {
         return;
     };
     let admin = db.raw_pool().await;
-    // A `musenmingle` left by another test (or run) was created by the superuser;
+    // Roles left by another test (or run) were created by the superuser;
     // this owner must create its own.
-    sqlx::raw_sql("DROP ROLE IF EXISTS musenmingle")
+    sqlx::raw_sql("DROP ROLE IF EXISTS musenmingle; DROP ROLE IF EXISTS musenmingle_api;")
         .execute(&admin)
         .await
         .expect("drop stale musenmingle role");
@@ -287,6 +301,13 @@ async fn create_role_script_runs_as_non_superuser_owner() {
     as_owner.close().await;
 
     assert_musenmingle_confined(&db, &admin).await;
+    assert_login_attrs(&admin, "musenmingle_api").await;
+    let api_creates: bool =
+        sqlx::query_scalar("SELECT has_schema_privilege('musenmingle_api', 'events', 'CREATE')")
+            .fetch_one(&admin)
+            .await
+            .unwrap();
+    assert!(!api_creates);
 
     admin.close().await;
     let admin_url = db.admin_url.clone();
@@ -297,9 +318,248 @@ async fn create_role_script_runs_as_non_superuser_owner() {
         .await
         .unwrap();
     sqlx::raw_sql(AssertSqlSafe(format!(
-        "DROP ROLE musenmingle; DROP ROLE {owner};"
+        "DROP ROLE musenmingle; DROP ROLE musenmingle_api; DROP ROLE {owner};"
     )))
     .execute(&mut conn)
     .await
     .expect("drop test roles");
+}
+
+async fn api_get(app: &axum::Router, uri: &str) -> axum::http::StatusCode {
+    use tower::ServiceExt;
+    let resp = app
+        .clone()
+        .oneshot(
+            axum::http::Request::get(uri)
+                .body(axum::body::Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    resp.status()
+}
+
+async fn api_post(app: &axum::Router, uri: &str, content_type: &str, body: String) -> String {
+    use tower::ServiceExt;
+    let resp = app
+        .clone()
+        .oneshot(
+            axum::http::Request::post(uri)
+                .header(axum::http::header::CONTENT_TYPE, content_type)
+                .body(axum::body::Body::from(body))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let status = resp.status();
+    let bytes = axum::body::to_bytes(resp.into_body(), 1 << 20)
+        .await
+        .unwrap();
+    assert!(
+        status.is_success(),
+        "POST {uri}: {status} {}",
+        String::from_utf8_lossy(&bytes)
+    );
+    String::from_utf8_lossy(&bytes).into_owned()
+}
+
+/// The API's `musenmingle_api` role (#512): serves the pages, the read API and
+/// both public forms (including filing their issues), and cannot change
+/// anything else or migrate.
+#[tokio::test]
+async fn api_role_reads_and_files_forms_but_cannot_change_anything_else() {
+    use musenmingle::config::SuggestionConfig;
+    use musenmingle::github::GitHubIssueFiler;
+    use musenmingle::suggestions::Suggestions;
+    use wiremock::matchers::{method, path};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    let _role = MUSENMINGLE_ROLE.lock().await;
+    let Some(db) =
+        TestDb::create("api_role_reads_and_files_forms_but_cannot_change_anything_else").await
+    else {
+        return;
+    };
+    let admin = db.raw_pool().await;
+    let embedded = musenmingle::db::migrator()
+        .iter()
+        .filter(|m| m.migration_type.is_up_migration())
+        .count();
+    let pending = musenmingle::db::pending_migrations(&admin).await.unwrap();
+    assert_eq!(pending.len(), embedded);
+    assert!(pending.is_sorted());
+
+    run_create_role(&admin).await;
+    assert_login_attrs(&admin, musenmingle::db::API_ROLE).await;
+    create_sentinels(&admin).await;
+
+    let owner = pool_as(
+        db.options.clone().options([("search_path", "events")]),
+        "musenmingle",
+    )
+    .await;
+    musenmingle::db::migrate(&owner)
+        .await
+        .expect("migrate as musenmingle");
+    musenmingle::db::ensure_optional_schema(&owner)
+        .await
+        .expect("optional schema");
+    for _ in 0..2 {
+        musenmingle::db::grant_api_role(&owner)
+            .await
+            .expect("grant the API role (idempotent)");
+    }
+    owner.close().await;
+
+    let api = pool_as(
+        db.options.clone().options([("search_path", "events")]),
+        musenmingle::db::API_ROLE,
+    )
+    .await;
+    assert!(
+        musenmingle::db::pending_migrations(&api)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+
+    let github = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/repos/alexsiri7/musenmingle/issues"))
+        .respond_with(
+            ResponseTemplate::new(201)
+                .set_body_json(serde_json::json!({ "number": 9, "title": "x" })),
+        )
+        .mount(&github)
+        .await;
+    let salt = "a-test-salt-of-some-length";
+    let filer = || -> Option<Box<dyn musenmingle::github::IssueFiler>> {
+        Some(Box::new(
+            GitHubIssueFiler::new(&github.uri(), "alexsiri7/musenmingle", "token").unwrap(),
+        ))
+    };
+    let app = musenmingle::api::router(
+        api.clone(),
+        Suggestions::new(
+            SuggestionConfig {
+                ip_salt: Some(salt.into()),
+                ..Default::default()
+            },
+            filer(),
+        )
+        .unwrap(),
+        musenmingle::api::ApiSettings {
+            github_repo: "alexsiri7/musenmingle".into(),
+            cors_origins: Vec::new(),
+        },
+    )
+    .layer(axum::extract::connect_info::MockConnectInfo(
+        std::net::SocketAddr::from(([10, 0, 0, 1], 4000)),
+    ));
+
+    for uri in [
+        "/",
+        "/v1/events",
+        "/sources",
+        "/calendar",
+        "/contact",
+        "/about",
+    ] {
+        assert_eq!(
+            api_get(&app, uri).await,
+            axum::http::StatusCode::OK,
+            "{uri}"
+        );
+    }
+    api_post(
+        &app,
+        "/v1/suggestions",
+        "application/json",
+        serde_json::json!({ "url": "https://www.example-gallery.org.uk/whats-on" }).to_string(),
+    )
+    .await;
+    let form = url::form_urlencoded::Serializer::new(String::new())
+        .append_pair("request_type", "remove_listings")
+        .append_pair("url", "https://www.example-venue.org/")
+        .append_pair("details", "Please remove us.")
+        .append_pair("reply_email", "")
+        .append_pair("website", "")
+        .append_pair(
+            "token",
+            &musenmingle::contact::form_token(
+                salt,
+                chrono::Utc::now() - chrono::Duration::seconds(10),
+            ),
+        )
+        .finish();
+    api_post(&app, "/contact", "application/x-www-form-urlencoded", form).await;
+    let filed: Vec<(String, Option<i64>)> = sqlx::query_as(
+        "SELECT status, github_issue_number FROM events.site_suggestions
+         UNION ALL
+         SELECT status, github_issue_number FROM events.contact_requests",
+    )
+    .fetch_all(&admin)
+    .await
+    .unwrap();
+    assert_eq!(
+        filed,
+        [
+            ("accepted".to_string(), Some(9)),
+            ("filed".to_string(), Some(9))
+        ]
+    );
+
+    if common::has_pgvector(&api).await {
+        let n: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM events.event_embeddings e
+              WHERE (e.embedding OPERATOR(extensions.<=>) e.embedding) IS NOT NULL",
+        )
+        .fetch_one(&api)
+        .await
+        .expect("More like this needs pgvector's operators");
+        assert_eq!(n, 0);
+    }
+
+    for (sql, what) in [
+        ("CREATE TABLE events.nope (x int)", "create in events"),
+        ("DELETE FROM events.site_suggestions", "delete suggestions"),
+        (
+            "DELETE FROM events.contact_requests",
+            "delete contact requests",
+        ),
+        ("UPDATE events.events SET title = title", "update events"),
+        (
+            "INSERT INTO events.alert_state (key) VALUES ('x')",
+            "write alert state",
+        ),
+        ("TRUNCATE events.form_row_quota", "truncate"),
+        ("DROP TABLE events.site_suggestions", "drop a table"),
+        ("DELETE FROM events._sqlx_migrations", "edit the migrations"),
+        ("SELECT * FROM other_app.secrets", "read other schema"),
+        ("SELECT * FROM public.public_secrets", "read public table"),
+        ("CREATE SCHEMA another", "create schema"),
+    ] {
+        let r = sqlx::raw_sql(sql).execute(&api).await;
+        assert!(r.is_err(), "musenmingle_api should not be able to {what}");
+    }
+    sqlx::raw_sql("DELETE FROM events._sqlx_migrations WHERE version = (SELECT max(version) FROM events._sqlx_migrations)")
+        .execute(&admin)
+        .await
+        .unwrap();
+    assert_eq!(
+        musenmingle::db::pending_migrations(&api)
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
+    assert!(
+        musenmingle::db::migrate(&api).await.is_err(),
+        "musenmingle_api should not be able to migrate"
+    );
+
+    api.close().await;
+    admin.close().await;
+    // Privileges granted to the role die with the database.
+    db.drop_db().await;
 }

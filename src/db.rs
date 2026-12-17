@@ -9,6 +9,7 @@
 use std::str::FromStr;
 use std::time::Duration;
 
+use sqlx::AssertSqlSafe;
 use sqlx::migrate::Migrator;
 use sqlx::postgres::{PgConnectOptions, PgPool, PgPoolOptions, PgSslMode};
 
@@ -124,10 +125,79 @@ pub fn migrator() -> Migrator {
     m
 }
 
-/// Bootstrap the schema and apply pending migrations.
+/// Bootstrap the schema and apply pending migrations. Run by
+/// `musenmingle-migrate` (the API's pre-deploy step) and the ingest, as the
+/// role that owns `events`; the API only checks [`pending_migrations`].
 pub async fn migrate(pool: &PgPool) -> Result<(), DbError> {
     ensure_schema(pool).await?;
     migrator().run(pool).await?;
+    Ok(())
+}
+
+/// Versions of the embedded migrations not (successfully) applied to the
+/// database, oldest first; all of them when there is no bookkeeping table
+/// yet. Versions applied but not embedded are ignored: a newer build may
+/// already have migrated.
+pub async fn pending_migrations(pool: &PgPool) -> Result<Vec<i64>, sqlx::Error> {
+    let has_table: bool = sqlx::query_scalar(AssertSqlSafe(format!(
+        "SELECT to_regclass('{MIGRATIONS_TABLE}') IS NOT NULL"
+    )))
+    .fetch_one(pool)
+    .await?;
+    let applied: std::collections::HashSet<i64> = if has_table {
+        sqlx::query_scalar(AssertSqlSafe(format!(
+            "SELECT version FROM {MIGRATIONS_TABLE} WHERE success"
+        )))
+        .fetch_all(pool)
+        .await?
+        .into_iter()
+        .collect()
+    } else {
+        Default::default()
+    };
+    let mut pending: Vec<i64> = migrator()
+        .iter()
+        .filter(|m| m.migration_type.is_up_migration() && !applied.contains(&m.version))
+        .map(|m| m.version)
+        .collect();
+    pending.sort_unstable();
+    Ok(pending)
+}
+
+/// The login role `musenmingle-api` connects as (created by
+/// `ops/sql/create-role.sql`).
+pub const API_ROLE: &str = "musenmingle_api";
+
+/// See [`grant_api_role`]. The advisory lock serialises the pre-deploy and an
+/// ingest run: concurrent GRANTs on one table fail with "tuple concurrently
+/// updated".
+const GRANT_API_ROLE_SQL: &str = "
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'musenmingle_api') THEN
+        PERFORM pg_advisory_xact_lock(hashtextextended('events api grants', 0));
+        GRANT SELECT ON ALL TABLES IN SCHEMA events TO musenmingle_api;
+        ALTER DEFAULT PRIVILEGES IN SCHEMA events GRANT SELECT ON TABLES TO musenmingle_api;
+        GRANT INSERT, UPDATE ON events.site_suggestions, events.contact_requests,
+            events.form_issue_quota, events.form_row_quota TO musenmingle_api;
+    END IF;
+END
+$$;
+";
+
+/// Give [`API_ROLE`] its privileges on the `events` tables, as their owner
+/// (so tables added by later migrations are covered without the database
+/// owner re-running a script); a no-op when the role does not exist.
+///
+/// The API reads every table and writes exactly these, for the public forms:
+/// `site_suggestions` (`repo::insert_*_suggestion`, `mark_suggestion_filed`),
+/// `contact_requests` (`contact::submit`, `deliver`), `form_issue_quota`
+/// (`repo::reserve_form_issue`) and `form_row_quota`
+/// (`repo::reserve_form_row`). A new API write to another table must be
+/// granted here. Never grant it DELETE or DDL: purges and migrations run in
+/// the ingest and `musenmingle-migrate`.
+pub async fn grant_api_role(pool: &PgPool) -> Result<(), sqlx::Error> {
+    sqlx::raw_sql(GRANT_API_ROLE_SQL).execute(pool).await?;
     Ok(())
 }
 
@@ -156,6 +226,22 @@ mod tests {
         assert!(MIGRATOR.create_schemas.is_empty());
         assert_eq!(migrator().table_name, MIGRATIONS_TABLE);
         assert_eq!(migrator().migrations.len(), MIGRATOR.migrations.len());
+    }
+
+    #[test]
+    fn api_role_grants_name_the_role_and_the_form_tables() {
+        assert!(GRANT_API_ROLE_SQL.contains(&format!("rolname = '{API_ROLE}'")));
+        for table in [
+            "site_suggestions",
+            "contact_requests",
+            "form_issue_quota",
+            "form_row_quota",
+        ] {
+            assert!(
+                GRANT_API_ROLE_SQL.contains(&format!("events.{table}")),
+                "{table}"
+            );
+        }
     }
 
     #[test]

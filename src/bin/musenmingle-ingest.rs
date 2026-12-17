@@ -30,6 +30,9 @@ async fn main() -> anyhow::Result<()> {
     if let Err(e) = db::ensure_optional_schema(&pool).await {
         tracing::warn!(error = %e, "optional schema (event embeddings) not applied");
     }
+    if let Err(e) = db::grant_api_role(&pool).await {
+        tracing::warn!(error = %e, "API role grants not applied");
+    }
 
     let filer: Option<Box<dyn IssueFiler>> = match &config.github_token {
         Some(token) => Some(Box::new(GitHubIssueFiler::new(

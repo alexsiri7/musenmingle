@@ -19,6 +19,10 @@ path = "src/bin/musenmingle-api.rs"
 name = "musenmingle-ingest"
 path = "src/bin/musenmingle-ingest.rs"
 
+[[bin]]
+name = "musenmingle-migrate"
+path = "src/bin/musenmingle-migrate.rs"
+
 [dependencies]
 anyhow = "1"
 async-trait = "0.1"

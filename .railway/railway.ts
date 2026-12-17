@@ -13,9 +13,13 @@ const build = { builder: "DOCKERFILE", dockerfilePath: "Dockerfile" } as const;
 const regions = { "europe-west4-drams3a": 1 };
 
 export default defineRailway(() => {
+  // The pre-deploy applies migrations and the API role's grants as the role
+  // that owns `events` (MIGRATION_DATABASE_URL); the API itself connects as
+  // the read-mostly musenmingle_api (DATABASE_URL).
   const api = service("musenmingle-api", {
     source,
     build,
+    preDeploy: "musenmingle-migrate",
     start: "musenmingle-api",
     healthcheck: "/healthz",
     healthcheckTimeout: 30,
@@ -25,6 +29,7 @@ export default defineRailway(() => {
       CANONICAL_HOST: preserve(),
       DATABASE_URL: preserve(),
       GITHUB_REPO: preserve(),
+      MIGRATION_DATABASE_URL: preserve(),
       PORT: preserve(),
       RUST_LOG: preserve(),
       SUGGESTION_IP_SALT: preserve(),

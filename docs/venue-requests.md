@@ -46,9 +46,9 @@ reply before then.
 linked from public pages because the repository is private.)
 
 Every change below is a normal PR with a **new** migration (migrations are
-append-only); it takes effect when Railway deploys `main` (the API applies
-migrations on start) and the next ingest tick (≤ 15 min) runs
-`repo::enforce_content_policy`.
+append-only); it takes effect when Railway deploys `main` (the API service's
+pre-deploy step, `musenmingle-migrate`, applies migrations) and the next
+ingest tick (≤ 15 min) runs `repo::enforce_content_policy`.
 
 ## Stop listing our events (removal)
 
