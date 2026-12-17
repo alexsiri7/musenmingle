@@ -15,7 +15,10 @@
 //! all of which contact requests may use (site suggestions only half).
 //! When the cap is reached or GitHub is not configured or fails, the row
 //! stays `pending_issue` and the next ingest run files it
-//! ([`file_pending`]); the visitor sees the same "Thanks" either way.
+//! ([`file_pending`]); the visitor sees the same "Thanks" either way. An
+//! attempt that GitHub accepted but that timed out before it was recorded
+//! is not filed twice: the retry adopts the open issue titled for the
+//! request.
 //!
 //! Spam protection, without third-party scripts or CAPTCHAs: a honeypot
 //! field, a signed form timestamp that must be at least [`MIN_FILL_SECS`]
@@ -33,7 +36,7 @@ use hmac::{Hmac, Mac};
 use sha2::Sha256;
 use sqlx::{FromRow, PgPool};
 
-use crate::github::IssueFiler;
+use crate::github::{IssueFiler, IssueRef};
 use crate::issue_cap;
 use crate::repo;
 use crate::suggestions::{self, Invalid, IpHashTable, Suggestions};
@@ -261,9 +264,11 @@ pub enum Outcome {
     Invalid(ContactInvalid),
 }
 
-/// Issue title: "Venue request: example.org (remove listings)".
-pub fn issue_title(domain: &str, t: RequestType) -> String {
-    format!("Venue request: {domain} ({})", t.short())
+/// Issue title: "Venue request: example.org (remove listings, request 42)".
+/// It carries the row id so a retry can find the request's own issue
+/// ("request 42", not "#42", which GitHub would link to issue 42).
+pub fn issue_title(domain: &str, t: RequestType, id: i64) -> String {
+    format!("Venue request: {domain} ({}, request {id})", t.short())
 }
 
 /// Issue (or comment) body. Never includes visitor-written text.
@@ -355,7 +360,7 @@ pub async fn submit(
     tx.commit().await?;
 
     if let Some(filer) = suggestions.filer() {
-        let delivery = deliver(pool, filer, id, suggestions.issues_per_day(), now);
+        let delivery = deliver(pool, filer, id, suggestions.issues_per_day(), &[], now);
         match tokio::time::timeout(GITHUB_TIMEOUT, delivery).await {
             Ok(Ok(true)) => {}
             Ok(Ok(false)) => {
@@ -377,12 +382,15 @@ pub async fn submit(
 
 /// File one pending request: as a comment on the issue of an earlier
 /// request for the same domain and type within [`DEDUPE_WINDOW`], else as a
-/// new issue. `false` when the daily cap of `per_day` leaves it pending.
+/// new issue. An issue in `open` already titled for this request (filed by
+/// an earlier attempt that timed out before recording it) is adopted
+/// instead. `false` when the daily cap of `per_day` leaves it pending.
 async fn deliver(
     pool: &PgPool,
     filer: &dyn IssueFiler,
     id: i64,
     per_day: u32,
+    open: &[IssueRef],
     now: DateTime<Utc>,
 ) -> anyhow::Result<bool> {
     let Some(row): Option<Row> = sqlx::query_as(
@@ -397,6 +405,11 @@ async fn deliver(
         return Ok(true);
     };
     let t = RequestType::parse(&row.request_type).unwrap_or(RequestType::Other);
+    let title = issue_title(&row.domain, t, row.id);
+    if let Some(existing) = open.iter().find(|i| i.title == title) {
+        record(pool, row.id, existing.number, "filed").await?;
+        return Ok(true);
+    }
     let body = issue_body(row.id, t, &row.domain, row.has_email);
     let earlier: Option<i64> = sqlx::query_scalar(
         "SELECT github_issue_number FROM events.contact_requests
@@ -421,26 +434,30 @@ async fn deliver(
             (n, "commented")
         }
         None => {
-            let n = filer
-                .create_issue(&issue_title(&row.domain, t), &body, &[LABEL])
-                .await?;
+            let n = filer.create_issue(&title, &body, &[LABEL]).await?;
             (n, "filed")
         }
     };
+    record(pool, row.id, number, status).await?;
+    Ok(true)
+}
+
+async fn record(pool: &PgPool, id: i64, number: i64, status: &str) -> anyhow::Result<()> {
     sqlx::query(
         "UPDATE events.contact_requests SET github_issue_number = $2, status = $3 WHERE id = $1",
     )
-    .bind(row.id)
+    .bind(id)
     .bind(number)
     .bind(status)
     .execute(pool)
     .await?;
-    Ok(true)
+    Ok(())
 }
 
 /// File requests left `pending_issue` (older than [`RETRY_GRACE`]), oldest
-/// first, until the daily cap of `per_day`. Returns how many were delivered,
-/// and whether the cap stopped it.
+/// first, until the daily cap of `per_day`. An open `venue-request` issue
+/// titled for a request is adopted instead of filing a second one. Returns
+/// how many were delivered, and whether the cap stopped it.
 pub async fn file_pending(
     pool: &PgPool,
     filer: &dyn IssueFiler,
@@ -454,8 +471,12 @@ pub async fn file_pending(
     .bind(now - RETRY_GRACE)
     .fetch_all(pool)
     .await?;
+    if ids.is_empty() {
+        return Ok((0, false));
+    }
+    let open = filer.list_open_issues(LABEL).await?;
     for (delivered, id) in ids.iter().enumerate() {
-        if !deliver(pool, filer, *id, per_day, now).await? {
+        if !deliver(pool, filer, *id, per_day, &open, now).await? {
             return Ok((delivered, true));
         }
     }
@@ -586,8 +607,8 @@ mod tests {
         assert!(body.contains("FROM events.contact_requests WHERE id = 42;"));
         assert!(!body.lines().any(|l| l.starts_with("```")), "{body}");
         assert_eq!(
-            issue_title("example.org", RequestType::RemoveListings),
-            "Venue request: example.org (remove listings)"
+            issue_title("example.org", RequestType::RemoveListings, 42),
+            "Venue request: example.org (remove listings, request 42)"
         );
     }
 }

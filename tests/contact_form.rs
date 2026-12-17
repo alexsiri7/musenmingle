@@ -100,6 +100,14 @@ async fn rows(pool: &PgPool) -> Vec<(String, String, Option<String>, Option<i64>
     .unwrap()
 }
 
+async fn mock_open_issues(server: &MockServer, issues: Value) {
+    Mock::given(method("GET"))
+        .and(path(format!("/repos/{REPO}/issues")))
+        .respond_with(ResponseTemplate::new(200).set_body_json(issues))
+        .mount(server)
+        .await;
+}
+
 async fn mock_create(server: &MockServer, number: i64) {
     Mock::given(method("POST"))
         .and(path(format!("/repos/{REPO}/issues")))
@@ -245,7 +253,7 @@ async fn files_an_issue_without_visitor_text_and_dedupes_by_comment() {
     let issue = &created[0];
     assert_eq!(
         issue["title"],
-        "Venue request: example-venue.org (remove listings)"
+        "Venue request: example-venue.org (remove listings, request 1)"
     );
     assert_eq!(issue["labels"], json!(["venue-request"]));
     let b = issue["body"].as_str().unwrap();
@@ -409,6 +417,7 @@ async fn github_down_leaves_pending_and_the_ingest_run_files_it() {
 
     // Too recent for the ingest run (grace period)...
     let up = MockServer::start().await;
+    mock_open_issues(&up, json!([])).await;
     mock_create(&up, 90).await;
     let gh = GitHubIssueFiler::new(&up.uri(), REPO, "token").unwrap();
     assert_eq!(
@@ -429,6 +438,53 @@ async fn github_down_leaves_pending_and_the_ingest_run_files_it() {
         contact::file_pending(&pool, &gh, later, 20).await.unwrap(),
         (0, false)
     );
+    pool.close().await;
+    db.drop_db().await;
+}
+
+/// #520: a filing GitHub accepted but that timed out before it was
+/// recorded leaves the row pending; the retry adopts that issue.
+#[tokio::test]
+async fn retry_adopts_the_issue_a_timed_out_attempt_filed() {
+    let Some(db) = TestDb::create("contact_retry_adopts_issue").await else {
+        return;
+    };
+    let pool = db.migrated_pool().await;
+    let app = app(&pool, None);
+    for t in ["remove_listings", "other"] {
+        let (status, _) = post(&app, body(t, "https://example.org", "Test", "", "")).await;
+        assert_eq!(status, StatusCode::OK);
+    }
+
+    let server = MockServer::start().await;
+    mock_open_issues(
+        &server,
+        json!([
+            { "number": 61, "title": "Venue request: example.org (remove listings, request 1)" },
+            { "number": 62, "title": "Venue request: example.org (other)" },
+        ]),
+    )
+    .await;
+    mock_create(&server, 63).await;
+    let gh = GitHubIssueFiler::new(&server.uri(), REPO, "token").unwrap();
+    let later = Utc::now() + contact::RETRY_GRACE + Duration::minutes(1);
+    // A cap of one: adopting spends no slot, so the new filing still fits.
+    assert_eq!(
+        contact::file_pending(&pool, &gh, later, 1).await.unwrap(),
+        (2, false)
+    );
+    let r: Vec<_> = rows(&pool).await.into_iter().map(|r| (r.4, r.3)).collect();
+    assert_eq!(
+        r,
+        vec![("filed".into(), Some(61)), ("filed".into(), Some(63))]
+    );
+    let created = requests_to(&server, "/issues").await;
+    assert_eq!(created.len(), 1, "{created:?}");
+    assert_eq!(
+        created[0]["title"],
+        "Venue request: example.org (other, request 2)"
+    );
+    assert!(requests_to(&server, "/comments").await.is_empty());
     pool.close().await;
     db.drop_db().await;
 }

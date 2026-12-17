@@ -764,6 +764,12 @@ async fn ingest_run_files_pending_contact_requests_before_suggestions() {
 
     let github = MockServer::start().await;
     mock_list(&github, json!([])).await;
+    Mock::given(method("GET"))
+        .and(path(format!("/repos/{REPO}/issues")))
+        .and(query_param("labels", contact::LABEL))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!([])))
+        .mount(&github)
+        .await;
     mock_create(
         &github,
         ResponseTemplate::new(201).set_body_json(json!({ "number": 4, "title": "x" })),
