@@ -26,6 +26,7 @@ use chrono_tz::Europe::London;
 use serde::{Deserialize, Serialize};
 
 use crate::listing::{WALK_DETOUR, WALK_KMH};
+use crate::suggestions::rate_limit_key;
 
 /// Grid the origin is rounded to before it is cached or sent anywhere:
 /// 0.002° of latitude (~220 m) by 0.003° of longitude (~210 m in London).
@@ -203,7 +204,9 @@ struct Entry {
 #[derive(Default)]
 struct Limiter {
     global: VecDeque<Instant>,
-    per_client: HashMap<IpAddr, VecDeque<Instant>>,
+    /// Keyed by [`rate_limit_key`], so a client rotating through its IPv6
+    /// /64 is still one client.
+    per_client: HashMap<String, VecDeque<Instant>>,
 }
 
 impl Limiter {
@@ -224,7 +227,7 @@ impl Limiter {
                 !q.is_empty()
             });
         }
-        let q = self.per_client.entry(client).or_default();
+        let q = self.per_client.entry(rate_limit_key(client)).or_default();
         prune(q);
         if q.len() >= per_client {
             return false;
