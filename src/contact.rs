@@ -406,52 +406,47 @@ async fn deliver(
     };
     let t = RequestType::parse(&row.request_type).unwrap_or(RequestType::Other);
     let title = issue_title(&row.domain, t, row.id);
-    if let Some(existing) = open.iter().find(|i| i.title == title) {
-        record(pool, row.id, existing.number, "filed").await?;
-        return Ok(true);
-    }
-    let body = issue_body(row.id, t, &row.domain, row.has_email);
-    let earlier: Option<i64> = sqlx::query_scalar(
-        "SELECT github_issue_number FROM events.contact_requests
-         WHERE domain = $1 AND request_type = $2 AND id <> $3
-           AND github_issue_number IS NOT NULL AND created_at > $4
-         ORDER BY created_at DESC LIMIT 1",
-    )
-    .bind(&row.domain)
-    .bind(&row.request_type)
-    .bind(row.id)
-    .bind(row.created_at - DEDUPE_WINDOW)
-    .fetch_optional(pool)
-    .await?;
-    if !issue_cap::reserve(pool, per_day, now).await? {
-        return Ok(false);
-    }
-    let (number, status) = match earlier {
-        Some(n) => {
-            filer
-                .comment(n, &format!("Another request for the same site:\n\n{body}"))
-                .await?;
-            (n, "commented")
+    let (number, status) = if let Some(existing) = open.iter().find(|i| i.title == title) {
+        (existing.number, "filed")
+    } else {
+        let body = issue_body(row.id, t, &row.domain, row.has_email);
+        let earlier: Option<i64> = sqlx::query_scalar(
+            "SELECT github_issue_number FROM events.contact_requests
+             WHERE domain = $1 AND request_type = $2 AND id <> $3
+               AND github_issue_number IS NOT NULL AND created_at > $4
+             ORDER BY created_at DESC LIMIT 1",
+        )
+        .bind(&row.domain)
+        .bind(&row.request_type)
+        .bind(row.id)
+        .bind(row.created_at - DEDUPE_WINDOW)
+        .fetch_optional(pool)
+        .await?;
+        if !issue_cap::reserve(pool, per_day, now).await? {
+            return Ok(false);
         }
-        None => {
-            let n = filer.create_issue(&title, &body, &[LABEL]).await?;
-            (n, "filed")
+        match earlier {
+            Some(n) => {
+                filer
+                    .comment(n, &format!("Another request for the same site:\n\n{body}"))
+                    .await?;
+                (n, "commented")
+            }
+            None => {
+                let n = filer.create_issue(&title, &body, &[LABEL]).await?;
+                (n, "filed")
+            }
         }
     };
-    record(pool, row.id, number, status).await?;
-    Ok(true)
-}
-
-async fn record(pool: &PgPool, id: i64, number: i64, status: &str) -> anyhow::Result<()> {
     sqlx::query(
         "UPDATE events.contact_requests SET github_issue_number = $2, status = $3 WHERE id = $1",
     )
-    .bind(id)
+    .bind(row.id)
     .bind(number)
     .bind(status)
     .execute(pool)
     .await?;
-    Ok(())
+    Ok(true)
 }
 
 /// File requests left `pending_issue` (older than [`RETRY_GRACE`]), oldest
