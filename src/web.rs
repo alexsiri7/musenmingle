@@ -3431,17 +3431,20 @@ async fn contact_page(State(state): State<AppState>) -> Response {
     )
 }
 
-/// Whether a browser says this form POST came from another site's page
-/// (`Sec-Fetch-Site: cross-site`). Our forms are only ever submitted from
-/// our own pages; non-browser clients send no such header.
-fn cross_site(headers: &HeaderMap) -> bool {
+/// Whether a browser says this form POST came from a page outside our
+/// origin (`Sec-Fetch-Site: cross-site`, or `same-site` for a sibling
+/// subdomain). Our forms are only ever submitted from our own pages;
+/// non-browser clients send no such header.
+fn from_another_site(headers: &HeaderMap) -> bool {
     headers
         .get("sec-fetch-site")
         .and_then(|v| v.to_str().ok())
-        .is_some_and(|v| v.eq_ignore_ascii_case("cross-site"))
+        .is_some_and(|v| {
+            v.eq_ignore_ascii_case("cross-site") || v.eq_ignore_ascii_case("same-site")
+        })
 }
 
-fn cross_site_refused(title: &str) -> Response {
+fn other_site_refused(title: &str) -> Response {
     error_page(
         StatusCode::FORBIDDEN,
         title,
@@ -3455,8 +3458,8 @@ async fn contact_submit(
     headers: HeaderMap,
     form: Result<Form<crate::contact::ContactForm>, FormRejection>,
 ) -> Response {
-    if cross_site(&headers) {
-        return cross_site_refused("Contact");
+    if from_another_site(&headers) {
+        return other_site_refused("Contact");
     }
     use crate::contact::Outcome as C;
     let thanks = || {
@@ -3528,8 +3531,8 @@ async fn suggest(
     form: Result<Form<SuggestForm>, FormRejection>,
 ) -> Response {
     let title = "Suggest a venue site";
-    if cross_site(&headers) {
-        return cross_site_refused(title);
+    if from_another_site(&headers) {
+        return other_site_refused(title);
     }
     let respond = |status: StatusCode, message: Markup| {
         simple_page(
