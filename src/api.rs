@@ -1154,23 +1154,35 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn cross_site_form_posts_are_refused() {
+    async fn form_posts_from_other_sites_are_refused() {
         use axum::extract::connect_info::MockConnectInfo;
         let peer = SocketAddr::from(([203, 0, 113, 7], 4000));
         for uri in ["/suggest", "/contact"] {
-            let resp = offline_router()
-                .layer(MockConnectInfo(peer))
-                .oneshot(
-                    Request::post(uri)
-                        .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
-                        .header("sec-fetch-site", "cross-site")
-                        .body(Body::from("url=https%3A%2F%2Fexample.org%2F"))
-                        .unwrap(),
-                )
-                .await
-                .unwrap();
-            // Refused before the database is touched (it is unreachable here).
-            assert_eq!(resp.status(), StatusCode::FORBIDDEN, "{uri}");
+            for (site, refused) in [
+                ("cross-site", true),
+                ("same-site", true),
+                ("same-origin", false),
+            ] {
+                let resp = offline_router()
+                    .layer(MockConnectInfo(peer))
+                    .oneshot(
+                        Request::post(uri)
+                            .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+                            .header("sec-fetch-site", site)
+                            .body(Body::from("url=https%3A%2F%2Fexample.org%2F"))
+                            .unwrap(),
+                    )
+                    .await
+                    .unwrap();
+                // Refused before the database is touched (it is unreachable
+                // here); our own pages' posts get past the check to fail there.
+                assert_eq!(
+                    resp.status() == StatusCode::FORBIDDEN,
+                    refused,
+                    "{uri} {site}: {}",
+                    resp.status()
+                );
+            }
         }
     }
 
