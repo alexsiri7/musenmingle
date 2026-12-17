@@ -51,6 +51,9 @@ pub struct ThumbConfig {
     /// Source images with more pixels on a side than this are skipped
     /// (decompression-bomb guard).
     pub max_source_dimension: u32,
+    /// Most memory one image's decode may allocate (decompression-bomb
+    /// guard); a 24-megapixel RGBA photo fits.
+    pub max_decode_bytes: u64,
     /// Thumbnails attempted per ingest run.
     pub per_run: usize,
     /// Thumbnails attempted per image host per ingest run.
@@ -73,7 +76,8 @@ impl Default for ThumbConfig {
             min_quality: 45,
             target_bytes: 40 * 1024,
             max_source_bytes: 8 * 1024 * 1024,
-            max_source_dimension: 12_000,
+            max_source_dimension: 8_000,
+            max_decode_bytes: 128 * 1024 * 1024,
             per_run: 60,
             per_host: 20,
             retry_failed_after: chrono::Duration::days(1),
@@ -109,9 +113,9 @@ pub fn parse_thumb_name(name: &str) -> Option<(Uuid, Option<&str>)> {
 #[derive(Debug, thiserror::Error)]
 pub enum ThumbError {
     #[error("could not decode image: {0}")]
-    Decode(String),
+    Decode(#[source] image::ImageError),
     #[error("could not encode thumbnail: {0}")]
-    Encode(String),
+    Encode(#[source] image::ImageError),
 }
 
 /// A thumbnail made by [`make_thumbnail`].
@@ -128,15 +132,13 @@ pub struct Thumb {
 pub fn make_thumbnail(input: &[u8], cfg: &ThumbConfig) -> Result<Thumb, ThumbError> {
     let mut reader = ImageReader::new(Cursor::new(input))
         .with_guessed_format()
-        .map_err(|e| ThumbError::Decode(e.to_string()))?;
+        .map_err(|e| ThumbError::Decode(e.into()))?;
     let mut limits = Limits::default();
     limits.max_image_width = Some(cfg.max_source_dimension);
     limits.max_image_height = Some(cfg.max_source_dimension);
-    limits.max_alloc = Some(512 * 1024 * 1024);
+    limits.max_alloc = Some(cfg.max_decode_bytes);
     reader.limits(limits);
-    let img = reader
-        .decode()
-        .map_err(|e| ThumbError::Decode(e.to_string()))?;
+    let img = reader.decode().map_err(ThumbError::Decode)?;
     let img = if img.width() > cfg.max_width || img.height() > cfg.max_height {
         img.resize(cfg.max_width, cfg.max_height, FilterType::Triangle)
     } else {
@@ -148,7 +150,7 @@ pub fn make_thumbnail(input: &[u8], cfg: &ThumbConfig) -> Result<Thumb, ThumbErr
         let mut out = Vec::new();
         JpegEncoder::new_with_quality(&mut out, quality)
             .encode_image(&rgb)
-            .map_err(|e| ThumbError::Encode(e.to_string()))?;
+            .map_err(ThumbError::Encode)?;
         if out.len() <= cfg.target_bytes || quality <= cfg.min_quality {
             return Ok(Thumb {
                 bytes: out,
@@ -343,6 +345,53 @@ mod tests {
         };
         let err = make_thumbnail(&encode(photo(200, 50), ImageFormat::Png), &small_limit);
         assert!(err.is_err());
+    }
+
+    fn refused_by_limits(input: &[u8]) -> bool {
+        matches!(
+            make_thumbnail(input, &ThumbConfig::default()),
+            Err(ThumbError::Decode(image::ImageError::Limits(_)))
+        )
+    }
+
+    /// A PNG with no pixel data declaring `w` × `h` 8-bit RGBA pixels:
+    /// a decoder must refuse it before allocating the pixels.
+    fn png_header(w: u32, h: u32) -> Vec<u8> {
+        fn crc32(bytes: &[u8]) -> u32 {
+            let mut crc = !0u32;
+            for &b in bytes {
+                crc ^= u32::from(b);
+                for _ in 0..8 {
+                    crc = (crc >> 1) ^ (0xEDB8_8320 & (crc & 1).wrapping_neg());
+                }
+            }
+            !crc
+        }
+        let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
+        let mut ihdr = [w.to_be_bytes(), h.to_be_bytes()].concat();
+        ihdr.extend([8, 6, 0, 0, 0]);
+        for (kind, data) in [
+            (b"IHDR", ihdr),
+            (b"IDAT", Vec::new()),
+            (b"IEND", Vec::new()),
+        ] {
+            let chunk = [kind.as_slice(), &data].concat();
+            png.extend(u32::try_from(data.len()).unwrap().to_be_bytes());
+            png.extend(&chunk);
+            png.extend(crc32(&chunk).to_be_bytes());
+        }
+        png
+    }
+
+    #[test]
+    fn default_limits_refuse_decompression_bombs() {
+        // Just over the side limit; tiny to encode and decode.
+        for (w, h) in [(8_001, 1), (1, 8_001)] {
+            assert!(refused_by_limits(&encode(photo(w, h), ImageFormat::Png)));
+        }
+        // Within the side limit, but 256 MB once decoded.
+        assert!(refused_by_limits(&png_header(8_000, 8_000)));
+        assert!(!refused_by_limits(&png_header(100, 100)));
     }
 
     #[test]
