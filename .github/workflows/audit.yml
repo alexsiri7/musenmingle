@@ -4,12 +4,13 @@ name: Dependency audit
 # (RustSec, via cargo-deny and deny.toml) and the two npm trees (mobile/ and
 # .railway/). Runs on PRs that change dependencies, and daily so an advisory
 # published against an unchanged lockfile still turns up (a failed scheduled
-# run notifies the owner). Dependabot (.github/dependabot.yml) opens the PRs
-# that fix them.
+# run notifies the owner). A finding is fixed by hand or by one of
+# Dependabot's weekly update PRs (.github/dependabot.yml) once a release
+# fixes it; nothing opens a PR for it as soon as it is published.
 
 on:
   pull_request:
-    paths:
+    paths: &dependency_paths
       - Cargo.toml
       - Cargo.lock
       - deny.toml
@@ -20,15 +21,7 @@ on:
       - .github/workflows/audit.yml
   push:
     branches: [main]
-    paths:
-      - Cargo.toml
-      - Cargo.lock
-      - deny.toml
-      - mobile/package.json
-      - mobile/package-lock.json
-      - .railway/package.json
-      - .railway/package-lock.json
-      - .github/workflows/audit.yml
+    paths: *dependency_paths
   schedule:
     - cron: "23 5 * * *"
   workflow_dispatch:

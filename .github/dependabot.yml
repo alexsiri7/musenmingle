@@ -1,7 +1,7 @@
-# Dependency update PRs. Security updates (PRs for a vulnerable dependency
-# as soon as an advisory is published) are switched on in the repository's
-# security settings and also follow this file; the scheduled version updates
-# below are grouped so routine bumps arrive as one PR per ecosystem a week.
+# Scheduled dependency update PRs, grouped so routine bumps arrive as one PR
+# per ecosystem a week. Security updates (a PR as soon as an advisory is
+# published) are a separate repository setting (Settings → Code security),
+# off unless the owner switches it on; when on, they also follow this file.
 version: 2
 updates:
   - package-ecosystem: cargo
