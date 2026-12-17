@@ -6,15 +6,15 @@
 use chrono::{DateTime, NaiveDate, Utc};
 use rust_decimal::Decimal;
 use sqlx::{AssertSqlSafe, FromRow, PgPool, Postgres, Transaction};
-use std::collections::HashSet;
 use uuid::Uuid;
 
 use crate::enrich::input::PageText;
 use crate::listing::{
     EARTH_RADIUS_KM, EventFilter, EventOrder, EventQuery, Near, Pick, PickFilter, When,
 };
-use crate::matching::{self, MatchInput, TitleScore};
+use crate::matching::{self, MatchInput};
 use crate::model::{NewEvent, OverrideAction, RawEvent, SourceKind};
+use crate::placement::{self, Candidate, Facts, Overrides, Placement};
 use crate::suggestions::IpHashTable;
 
 #[derive(Debug, Clone, FromRow)]
@@ -362,39 +362,6 @@ fn update_from_values(set: &str) -> String {
     )
 }
 
-/// Insert an event or merge it into an existing one, and link the source.
-///
-/// The target event is the first of:
-///
-/// 1. a `force_merge` override partner's event;
-/// 2. the event this `(source, source_event_id)` is already linked to, when
-///    this source is its sole owner and the dedupe key is free or still its
-///    own: refreshed with the new values (the source owns its copy, so
-///    title/date corrections apply);
-/// 3. the linked event, when shared with other sources and still holding
-///    the key: merged (no flip-flopping between sources' spellings);
-/// 4. the event holding the same `dedupe_key` (e.g. from another source):
-///    merged;
-/// 5. otherwise a fuzzy match (`crate::matching`) among events of nearby
-///    dates, excluding events holding a different listing of this same
-///    source: the linked event if it still matches, else the best match
-///    (highest title dice, then oldest), merged;
-/// 6. otherwise a new event (a listing that no longer matches its shared
-///    event is split off).
-///
-/// Merges apply field precedence: a venue-site (`scraper`) source wins
-/// dates, description and image, an `api` source wins price and URL, each
-/// only while no other linked source has the same kind; everything else
-/// keeps the existing value and fills gaps. The title is first-come.
-///
-/// `never_merge` overrides exclude the partner's event from 2–5; on an exact
-/// key collision the listing's key is suffixed with its identity so the two
-/// can coexist. Overrides (`events.merge_overrides`) take effect the next
-/// time either listing is upserted.
-///
-/// The `events.event_sources` row is then upserted (raw payload, long
-/// texts cut to excerpts, last_seen_at), and an event the listing moved away from is deleted if
-/// nothing else links to it. Everything happens in one transaction.
 /// The venue-name resolver (`crate::venues::Resolver`) over
 /// `events.venue_aliases`.
 async fn venue_resolver<'e, E>(db: E) -> sqlx::Result<crate::venues::Resolver>
@@ -933,6 +900,42 @@ pub async fn sync_memberships(pool: &PgPool) -> sqlx::Result<u64> {
     Ok(changed.len() as u64)
 }
 
+/// Insert an event or merge it into an existing one, and link the source.
+///
+/// The target event is the first of (decided by [`placement::decide`] and
+/// [`placement::decide_fuzzy`], see [`Placement`]):
+///
+/// 1. a `force_merge` override partner's event;
+/// 2. the event this `(source, source_event_id)` is already linked to, when
+///    this source is its sole owner and the dedupe key is free or still its
+///    own: refreshed with the new values (the source owns its copy, so
+///    title/date corrections apply);
+/// 3. the linked event, when shared with other sources and still holding
+///    the key: merged (no flip-flopping between sources' spellings);
+/// 4. the event holding the same `dedupe_key` (e.g. from another source):
+///    merged;
+/// 5. otherwise a fuzzy match (`crate::matching`) among events of nearby
+///    dates, excluding events holding a different listing of this same
+///    source: the linked event if it still matches, else the best match
+///    (highest title dice, then oldest), merged;
+/// 6. otherwise a new event (a listing that no longer matches its shared
+///    event is split off).
+///
+/// Merges apply field precedence ([`placement::merge_precedence`]): a
+/// venue-site (`scraper`) source wins dates, description and image only for
+/// an event at its own venue and while no other linked venue site also owns
+/// it, an `api` source wins price and URL while no other API is linked;
+/// everything else keeps the existing value and fills gaps. The title is
+/// first-come.
+///
+/// `never_merge` overrides exclude the partner's event from 2–5; on an exact
+/// key collision the listing's key is suffixed with its identity so the two
+/// can coexist. Overrides (`events.merge_overrides`) take effect the next
+/// time either listing is upserted.
+///
+/// The `events.event_sources` row is then upserted (raw payload, long
+/// texts cut to excerpts, last_seen_at), and an event the listing moved away from is deleted if
+/// nothing else links to it. Everything happens in one transaction.
 pub async fn upsert_event(
     pool: &PgPool,
     source_id: i64,
@@ -973,16 +976,7 @@ async fn upsert_event_tx(
     .fetch_optional(&mut **tx)
     .await?;
 
-    let overrides = load_overrides(tx, source_id, &raw.source_event_id).await?;
-    let forbidden: HashSet<Uuid> = overrides
-        .iter()
-        .filter(|(action, _)| *action == OverrideAction::NeverMerge)
-        .map(|(_, id)| *id)
-        .collect();
-    let force = overrides
-        .iter()
-        .find(|(action, id)| *action == OverrideAction::ForceMerge && !forbidden.contains(id))
-        .map(|(_, id)| *id);
+    let overrides = Overrides::new(&load_overrides(tx, source_id, &raw.source_event_id).await?);
 
     let mut ev = event.clone();
     let policy = source_policy_tx(tx, source_id).await?;
@@ -1001,15 +995,18 @@ async fn upsert_event_tx(
         excerpt_raw(&raw.payload)
     };
     let mut holder = key_holder(tx, &ev.dedupe_key).await?;
-    if holder.is_some_and(|h| forbidden.contains(&h)) {
-        // The dedupe key index is UNIQUE, so a never-merge partner holding
-        // our key can only be kept apart under a listing-specific key.
-        ev.dedupe_key = format!("{}|{}:{}", event.dedupe_key, source_id, raw.source_event_id);
+    if let Some(key) = placement::never_merge_key(
+        &event.dedupe_key,
+        holder,
+        &overrides,
+        source_id,
+        &raw.source_event_id,
+    ) {
+        ev.dedupe_key = key;
         holder = key_holder(tx, &ev.dedupe_key).await?;
     }
 
-    let linked_ok = linked.filter(|l| !forbidden.contains(l));
-    let shared = match linked_ok {
+    let shared = match overrides.allowed(linked) {
         Some(l) => {
             let other_sources: i64 = sqlx::query_scalar(
                 "SELECT count(*) FROM events.event_sources
@@ -1023,91 +1020,70 @@ async fn upsert_event_tx(
         }
         None => false,
     };
+    let facts = Facts {
+        overrides,
+        linked,
+        holder,
+        shared,
+    };
+    let (placement, candidates) = match placement::decide(&facts) {
+        Some(p) => (p, Vec::new()),
+        None => {
+            let rows = fuzzy_candidates(tx, &ev, source_id, &raw.source_event_id).await?;
+            let incoming = MatchInput::from(&ev);
+            let scored: Vec<Candidate> = rows
+                .iter()
+                .filter_map(|c| {
+                    Some(Candidate {
+                        id: c.id,
+                        created_at: c.created_at,
+                        score: matching::match_score(&incoming, &MatchInput::from(c))?,
+                    })
+                })
+                .collect();
+            (placement::decide_fuzzy(&facts, &scored), rows)
+        }
+    };
 
     // `leads`: the listing's values lead the row (it created or refreshed
     // it, or took precedence in the merge), so its hours replace the row's.
-    let (outcome, leads) = if let Some(target) = force {
-        tracing::info!(
-            event_id = %target,
-            source_id,
-            source_event_id = %raw.source_event_id,
-            "force merge"
-        );
-        let leads = merge_into(tx, target, source_id, &ev).await?;
-        (
-            UpsertOutcome {
-                event_id: target,
-                created: false,
-            },
-            leads,
-        )
-    } else if let Some(l) = linked_ok.filter(|l| !shared && holder.is_none_or(|h| h == *l)) {
-        refresh(tx, l, source_id, &ev).await?;
-        (
-            UpsertOutcome {
-                event_id: l,
-                created: false,
-            },
-            true,
-        )
-    } else if let Some(target) = linked_ok.filter(|l| holder == Some(*l)).or(holder) {
-        let leads = merge_into(tx, target, source_id, &ev).await?;
-        (
-            UpsertOutcome {
-                event_id: target,
-                created: false,
-            },
-            leads,
-        )
-    } else {
-        let incoming = MatchInput::from(&ev);
-        let mut matches: Vec<(CandidateRow, TitleScore)> =
-            fuzzy_candidates(tx, &ev, source_id, &raw.source_event_id)
-                .await?
-                .into_iter()
-                .filter(|c| !forbidden.contains(&c.id))
-                .filter_map(|c| {
-                    let score = matching::match_score(&incoming, &MatchInput::from(&c))?;
-                    Some((c, score))
-                })
-                .collect();
-        matches.sort_by(|(a, sa), (b, sb)| {
-            sb.dice
-                .total_cmp(&sa.dice)
-                .then(a.created_at.cmp(&b.created_at))
-                .then(a.id.cmp(&b.id))
-        });
-        let stay = linked_ok.filter(|l| matches.iter().any(|(c, _)| c.id == *l));
-        if let Some(l) = stay {
-            tracing::debug!(event_id = %l, source_id, "fuzzy match keeps listing in place");
-            let leads = merge_into(tx, l, source_id, &ev).await?;
-            (
-                UpsertOutcome {
-                    event_id: l,
-                    created: false,
-                },
-                leads,
-            )
-        } else if let Some((c, score)) = matches.first() {
+    let (event_id, created, leads) = match placement {
+        Placement::ForceMerge(id) => {
             tracing::info!(
-                event_id = %c.id,
+                event_id = %id,
+                source_id,
+                source_event_id = %raw.source_event_id,
+                "force merge"
+            );
+            (id, false, merge_into(tx, id, source_id, &ev).await?)
+        }
+        Placement::Refresh(id) => {
+            refresh(tx, id, source_id, &ev).await?;
+            (id, false, true)
+        }
+        Placement::Merge(id) => (id, false, merge_into(tx, id, source_id, &ev).await?),
+        Placement::KeepInPlace(id) => {
+            tracing::debug!(event_id = %id, source_id, "fuzzy match keeps listing in place");
+            (id, false, merge_into(tx, id, source_id, &ev).await?)
+        }
+        Placement::FuzzyMerge { id, score } => {
+            let existing_title = candidates
+                .iter()
+                .find(|c| c.id == id)
+                .map_or("", |c| c.title.as_str());
+            tracing::info!(
+                event_id = %id,
                 source_id,
                 source_event_id = %raw.source_event_id,
                 incoming_title = %ev.title,
-                existing_title = %c.title,
+                existing_title = %existing_title,
                 jaccard = score.jaccard,
                 dice = score.dice,
                 "fuzzy merge"
             );
-            let leads = merge_into(tx, c.id, source_id, &ev).await?;
-            (
-                UpsertOutcome {
-                    event_id: c.id,
-                    created: false,
-                },
-                leads,
-            )
-        } else {
+            (id, false, merge_into(tx, id, source_id, &ev).await?)
+        }
+        Placement::Insert => {
             let (id,): (Uuid,) = bind_event_as(
                 sqlx::query_as(AssertSqlSafe(format!("{EVENT_INSERT} RETURNING id"))),
                 &ev,
@@ -1116,15 +1092,10 @@ async fn upsert_event_tx(
             .await?;
             set_sessions(tx, id, &ev).await?;
             set_image_source(tx, id, source_id, &ev, None).await?;
-            (
-                UpsertOutcome {
-                    event_id: id,
-                    created: true,
-                },
-                true,
-            )
+            (id, true, true)
         }
     };
+    let outcome = UpsertOutcome { event_id, created };
 
     sqlx::query(
         "INSERT INTO events.event_sources
@@ -1558,7 +1529,8 @@ async fn set_image_source(
 }
 
 /// Merge `event` from `source_id` into event `id` with [`MERGE`], deciding
-/// the precedence flags from the source kinds linked to `id`. A venue site
+/// the precedence flags ([`placement::merge_precedence`]) from the source
+/// kinds linked to `id`. A venue site
 /// takes precedence only for an event at its own venue ([`site_leads_tx`]);
 /// an API only while it is the sole linked API, so two never overwrite each
 /// other on alternate runs. Returns whether the venue site took precedence.
@@ -1579,11 +1551,8 @@ async fn merge_into(
     .bind(id)
     .fetch_one(&mut **tx)
     .await?;
-    let (site_wins, api_wins) = match kind {
-        SourceKind::Scraper => (site_leads_tx(tx, id, source_id).await?, false),
-        SourceKind::Api => (false, !other_same_kind),
-        SourceKind::Aggregator => (false, false),
-    };
+    let site_leads = kind == SourceKind::Scraper && site_leads_tx(tx, id, source_id).await?;
+    let (site_wins, api_wins) = placement::merge_precedence(kind, site_leads, other_same_kind);
     let prior = prior_image_url(tx, id).await?;
     let sql = update_from_values(MERGE);
     bind_event(sqlx::query(AssertSqlSafe(sql)), event)

@@ -136,6 +136,7 @@ There is no local Docker; never try to use testcontainers.
 - `src/music.rs` — music subtags (pure): the `music` category's `classical`/`contemporary`/`experimental`/`jazz`/`sound_art` from source tags + title keywords; applied by `repo::sync_music_tags` after each ingest run; `music=` filter and facet
 - `src/memberships.rs` — memberships (#313, pure): the fixed list (`art_pass`, the National Art Pass) and matching through the venue's hand-kept offer (`events.venue_memberships`, added by migration only, never scraped from the provider) or the event's tags/excerpt naming it; applied by `repo::sync_memberships` after each ingest run (`events.event_memberships`); `membership=` filter and facet, `memberships` in event JSON, the offer on cards, detail and venue pages
 - `src/matching.rs` — fuzzy cross-source match rules (pure)
+- `src/placement.rs` — where an upserted listing goes (pure, #522): overrides, the six placement cases (`decide`/`decide_fuzzy`), the never-merge key, merge precedence; `repo::upsert_event` loads the facts and applies the `Placement`
 - `src/sources/` — `Source` trait, `jsonld` helpers, `ticketmaster`, `serpentine`
 - `src/repo.rs` — all SQL (upsert/merge, runs, health issues)
 - `src/runner.rs` — ingest run; `src/health.rs` rules + issue lifecycle; `src/github.rs` REST filer
