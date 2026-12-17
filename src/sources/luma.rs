@@ -263,9 +263,10 @@ fn occurrences(
         }
         let in_period = if step_days == 7 {
             let since_monday = offset + week_start;
-            (since_monday / 7) % interval == 0 && weekdays.contains(&candidate.date().weekday())
+            (since_monday / 7).is_multiple_of(interval)
+                && weekdays.contains(&candidate.date().weekday())
         } else {
-            offset % period_days == 0
+            offset.is_multiple_of(period_days)
         };
         if in_period {
             seen += 1;
