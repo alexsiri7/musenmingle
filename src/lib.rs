@@ -44,29 +44,37 @@ pub mod web;
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Initialise `tracing` from `RUST_LOG` (default `info`), with dependencies
-/// capped by [`log_filter`].
+/// capped by [`log_layer`].
 pub fn init_tracing() {
     use tracing_subscriber::prelude::*;
     let env = tracing_subscriber::EnvFilter::try_from_default_env()
         .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info"));
     let _ = tracing_subscriber::registry()
-        .with(tracing_subscriber::fmt::layer().with_filter(log_filter(env)))
+        .with(log_layer(env, std::io::stdout))
         .try_init();
 }
 
-/// `env` intersected with a cap of `info` on every target outside our own
-/// crates, whatever `RUST_LOG` asks for: dependencies' debug and trace logs
-/// carry request URLs, and so the TfL key and visitors' coordinates.
-fn log_filter<S>(env: tracing_subscriber::EnvFilter) -> impl tracing_subscriber::layer::Filter<S>
+/// The log output, filtered by `env` intersected with a cap of `info` on
+/// every target outside our own crates, whatever `RUST_LOG` asks for:
+/// dependencies' debug and trace logs carry request URLs, and so the TfL key
+/// and visitors' coordinates.
+fn log_layer<S, W>(
+    env: tracing_subscriber::EnvFilter,
+    writer: W,
+) -> impl tracing_subscriber::Layer<S>
 where
-    S: tracing::Subscriber,
+    S: tracing::Subscriber + for<'a> tracing_subscriber::registry::LookupSpan<'a>,
+    W: for<'w> tracing_subscriber::fmt::MakeWriter<'w> + 'static,
 {
     use tracing::level_filters::LevelFilter;
+    use tracing_subscriber::Layer;
     use tracing_subscriber::filter::{FilterExt, Targets};
     let ours = Targets::new()
         .with_default(LevelFilter::INFO)
         .with_target("musenmingle", LevelFilter::TRACE);
-    env.and(ours)
+    tracing_subscriber::fmt::layer()
+        .with_writer(writer)
+        .with_filter(env.and(ours))
 }
 
 #[cfg(test)]
@@ -81,12 +89,10 @@ mod tests {
             let buf = buf.clone();
             move || Captured(buf.clone())
         };
-        let subscriber = tracing_subscriber::registry().with(
-            tracing_subscriber::fmt::layer()
-                .with_writer(writer)
-                .with_ansi(false)
-                .with_filter(log_filter(tracing_subscriber::EnvFilter::new(rust_log))),
-        );
+        let subscriber = tracing_subscriber::registry().with(log_layer(
+            tracing_subscriber::EnvFilter::new(rust_log),
+            writer,
+        ));
         tracing::subscriber::with_default(subscriber, || {
             tracing::debug!(target: "reqwest::connect", "dep-debug app_key=SECRET");
             tracing::trace!(target: "hyper_util::client", "dep-trace");
