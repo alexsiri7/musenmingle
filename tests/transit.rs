@@ -4,7 +4,7 @@
 
 mod common;
 
-use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -213,6 +213,36 @@ async fn planner_calls_are_throttled_per_client() {
     let other = IpAddr::V4(Ipv4Addr::new(203, 0, 113, 8));
     assert!(matches!(
         t.lookup(elsewhere, TO, None, other, now()).await,
+        Outcome::Journey { .. }
+    ));
+}
+
+#[tokio::test]
+async fn ipv6_clients_are_throttled_per_64() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .respond_with(ResponseTemplate::new(200).set_body_string(fixture()))
+        .expect(2)
+        .mount(&server)
+        .await;
+    let t = transit(&server, Duration::from_secs(3)).with_limits(1, 10);
+    let first = IpAddr::V6(Ipv6Addr::new(0x2001, 0xdb8, 1, 2, 0, 0, 0, 1));
+    assert!(matches!(
+        t.lookup(FROM, TO, None, first, now()).await,
+        Outcome::Journey { .. }
+    ));
+    let elsewhere = LatLng {
+        lat: 51.49,
+        lng: -0.15,
+    };
+    let same_64 = IpAddr::V6(Ipv6Addr::new(0x2001, 0xdb8, 1, 2, 0xa, 0xb, 0xc, 0xd));
+    assert_eq!(
+        t.lookup(elsewhere, TO, None, same_64, now()).await,
+        Outcome::Unavailable
+    );
+    let next_64 = IpAddr::V6(Ipv6Addr::new(0x2001, 0xdb8, 1, 3, 0, 0, 0, 1));
+    assert!(matches!(
+        t.lookup(elsewhere, TO, None, next_64, now()).await,
         Outcome::Journey { .. }
     ));
 }
