@@ -10,7 +10,7 @@ use std::str::FromStr;
 use std::time::Duration;
 
 use sqlx::migrate::Migrator;
-use sqlx::postgres::{PgConnectOptions, PgPool, PgPoolOptions};
+use sqlx::postgres::{PgConnectOptions, PgPool, PgPoolOptions, PgSslMode};
 
 /// The only schema Muse & Mingle may touch.
 pub const SCHEMA: &str = "events";
@@ -35,8 +35,38 @@ pub enum DbError {
 
 /// Connection options for `url` with `search_path=events` set at startup,
 /// so that even an accidental unqualified name resolves inside `events`.
+///
+/// Connections to anything but a Unix socket or loopback host require TLS:
+/// an `sslmode` weaker than `require` (sqlx defaults to `prefer`, which
+/// falls back to plaintext) is raised to `require`; `verify-ca` and
+/// `verify-full` are kept. Production's Postgres is remote (#511); local and
+/// test databases are left as configured.
 pub fn connect_options(url: &str) -> Result<PgConnectOptions, sqlx::Error> {
-    Ok(PgConnectOptions::from_str(url)?.options([("search_path", SCHEMA)]))
+    let mut options = PgConnectOptions::from_str(url)?.options([("search_path", SCHEMA)]);
+    if !is_local(&options)
+        && matches!(
+            options.get_ssl_mode(),
+            PgSslMode::Disable | PgSslMode::Allow | PgSslMode::Prefer
+        )
+    {
+        options = options.ssl_mode(PgSslMode::Require);
+    }
+    Ok(options)
+}
+
+/// Whether `options` target a Unix socket or a loopback host. sqlx keeps a
+/// default socket directory (no host in the URL) in the host field, and IPv6
+/// hosts in their URL brackets.
+fn is_local(options: &PgConnectOptions) -> bool {
+    let host = options.get_host();
+    options.get_socket().is_some()
+        || host.starts_with('/')
+        || host.eq_ignore_ascii_case("localhost")
+        || host
+            .trim_start_matches('[')
+            .trim_end_matches(']')
+            .parse::<std::net::IpAddr>()
+            .is_ok_and(|ip| ip.is_loopback())
 }
 
 /// Postgres cancels any statement on the API's connections that runs longer
@@ -125,5 +155,29 @@ mod tests {
         assert!(MIGRATOR.create_schemas.is_empty());
         assert_eq!(migrator().table_name, MIGRATIONS_TABLE);
         assert_eq!(migrator().migrations.len(), MIGRATOR.migrations.len());
+    }
+
+    #[test]
+    fn remote_connections_require_tls() {
+        let mode = |url: &str| connect_options(url).unwrap().get_ssl_mode();
+        let remote = "postgres://u:p@db.example.supabase.co:5432/postgres";
+        for weak in ["disable", "allow", "prefer"] {
+            let url = format!("{remote}?sslmode={weak}");
+            assert!(matches!(mode(&url), PgSslMode::Require), "{url}");
+        }
+        let url = format!("{remote}?sslmode=verify-full");
+        assert!(matches!(mode(&url), PgSslMode::VerifyFull));
+        let url = "postgres://u@10.0.0.5/x?sslmode=prefer";
+        assert!(matches!(mode(url), PgSslMode::Require));
+
+        for local in [
+            "postgres://u@localhost/x?sslmode=disable",
+            "postgres://u@LOCALHOST/x?sslmode=disable",
+            "postgres://u@127.0.0.1/x?sslmode=disable",
+            "postgres://u@[::1]/x?sslmode=disable",
+            "postgres:///x?host=/var/run/postgresql&sslmode=disable",
+        ] {
+            assert!(matches!(mode(local), PgSslMode::Disable), "{local}");
+        }
     }
 }

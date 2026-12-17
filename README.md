@@ -825,7 +825,7 @@ Both binaries apply pending migrations on start (sqlx takes a migration lock).
 
 | Variable | Used by | Default | Purpose |
 |---|---|---|---|
-| `DATABASE_URL` | both | — (required) | Postgres URL (the `musenmingle` role in prod) |
+| `DATABASE_URL` | both | — (required) | Postgres URL (the `musenmingle` role in prod). TLS is required for any host but localhost/loopback/a Unix socket: an `sslmode` below `require` is raised to `require`; add `sslmode=verify-full&sslrootcert=…` to also verify the certificate |
 | `TICKETMASTER_API_KEY` | ingest | unset → source skipped | Discovery API key |
 | `GITHUB_TOKEN` | both | unset → trips only logged; suggestions stay pending | Issues read/write on `GITHUB_REPO` |
 | `GITHUB_REPO` | both | `alexsiri7/musenmingle` | Where health and new-scraper issues are filed |
