@@ -1,7 +1,10 @@
 # syntax=docker/dockerfile:1
 
+# Base images are pinned by digest (the tag says which line we follow);
+# Dependabot's docker updates (.github/dependabot.yml) bump the digests.
+
 # ---- build ----
-FROM rust:1-slim-bookworm AS build
+FROM rust:1-slim-bookworm@sha256:e7e97f5b70b6b2ddad4aa07a235d2cf56863618ea254483aebf9e93fbac6f3bc AS build
 WORKDIR /app
 # aws-lc-rs (reqwest's rustls backend) needs cmake and a C toolchain.
 RUN apt-get update \
@@ -23,7 +26,7 @@ RUN cargo build --release --locked --bins \
         target/release/musenmingle-migrate
 
 # ---- runtime ----
-FROM debian:bookworm-slim AS runtime
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS runtime
 # ca-certificates: rustls uses the platform verifier (system trust store).
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates \
