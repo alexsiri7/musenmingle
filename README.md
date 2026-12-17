@@ -387,8 +387,9 @@ cron ─────▶ |  musenmingle-ingest   |        |       musenmingle-api
   configuration). It connects only to public addresses (`src/netguard.rs`:
   http(s) only; no loopback, private, link-local, CGNAT, unique-local IPv6
   or `*.internal` / `*.local` hosts, checked on the resolved IPs), follows
-  at most 3 redirects (each checked again) and reads at most 10 MB of a
-  body.
+  at most 3 redirects (each hop checked again against its own site's
+  robots.txt, rate limit and the address rules) and reads at most 10 MB of
+  a body.
 - **Normalisation** (`src/normalise.rs`): HTML/whitespace cleanup,
   Europe/London → UTC, price parsing (free detection), category mapping and
   the cross-source **dedupe key** (`title|London date|venue`, algorithm

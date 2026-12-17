@@ -958,6 +958,41 @@ mod tests {
         );
     }
 
+    /// #510: a hop to another site is rate-limited as that site, not as
+    /// the site the redirect came from.
+    #[tokio::test]
+    async fn a_redirect_hop_is_rate_limited_by_its_own_host() {
+        use wiremock::matchers::method;
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        // Rate limits are per host, not per port, so the target needs its
+        // own loopback address (Linux routes all of 127.0.0.0/8 to lo).
+        let listener = std::net::TcpListener::bind("127.0.0.2:0").expect("bind 127.0.0.2");
+        let target = MockServer::builder().listener(listener).start().await;
+        Mock::given(method("GET"))
+            .respond_with(ResponseTemplate::new(200).set_body_string("target"))
+            .mount(&target)
+            .await;
+        let origin = redirecting_server(&[("/from", format!("{}/ok", target.uri()))]).await;
+        let ctx = FetchContext::new_allowing_loopback(RateLimitConfig {
+            default_interval: Duration::ZERO,
+            overrides: HashMap::from([("127.0.0.2".to_string(), Duration::from_millis(500))]),
+        })
+        .unwrap();
+        let started = std::time::Instant::now();
+        let body = ctx
+            .get_text(&u(&format!("{}/from", origin.uri())))
+            .await
+            .unwrap();
+        assert_eq!(body, "target");
+        // The target's robots.txt, then its /ok 500 ms later.
+        assert!(
+            started.elapsed() >= Duration::from_millis(500),
+            "{:?}",
+            started.elapsed()
+        );
+    }
+
     /// A robots.txt that redirects (http → https, apex → www) is followed,
     /// not read as a 3xx that would disallow the whole site.
     #[tokio::test]
