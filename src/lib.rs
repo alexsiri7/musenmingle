@@ -27,6 +27,7 @@ pub mod music;
 pub mod netguard;
 pub mod normalise;
 pub mod notify;
+pub mod placement;
 pub mod qa;
 pub mod repo;
 pub mod runner;
