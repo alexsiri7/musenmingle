@@ -663,6 +663,31 @@ mod tests {
     }
 
     #[test]
+    fn front_controller_links_are_kept_in_any_case() {
+        let card = |href: &str| {
+            format!(
+                r#"<article class="listing--event">
+                <a class="search-listing__link" href="{href}"></a>
+                </article>"#
+            )
+        };
+        let html = format!(
+            "<html><body>{}{}{}</body></html>",
+            card("/index%2ephp/whats-on/2026/event/lower"),
+            card("/index%2Ephp/whats-on/2026/event/upper-hex"),
+            card("/INDEX%2EPHP/whats-on/2026/event/shouted"),
+        );
+        assert_eq!(
+            parse_listing(&html).event_paths,
+            [
+                "/whats-on/2026/event/lower",
+                "/whats-on/2026/event/upper-hex",
+                "/whats-on/2026/event/shouted",
+            ]
+        );
+    }
+
+    #[test]
     fn the_qa_scope_names_the_kept_and_skipped_art_forms() {
         let scope = Barbican::new(Url::parse("https://x.test/").unwrap())
             .qa_scope()
