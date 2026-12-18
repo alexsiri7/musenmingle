@@ -15,9 +15,10 @@ use axum::response::{IntoResponse, Response};
 use chrono::{DateTime, Duration, NaiveDate, Utc};
 use maud::{Markup, html};
 
+use super::filters::Filters;
 use super::{
-    AREAS, AppState, BRAND, EventJson, Filters, Nav, internal_error, page, primary_source,
-    save_button, title_case,
+    AREAS, AppState, BRAND, EventJson, Nav, internal_error, page, primary_source, save_button,
+    title_case,
 };
 use crate::api;
 use crate::calendar::{self, Mark, Range, View};
@@ -55,7 +56,7 @@ pub(super) struct CalFilters {
 impl CalFilters {
     /// Filters plus `view=` and `date=` (last value wins; unknown keys ignored).
     fn parse(raw: &str) -> (Self, View, Option<NaiveDate>) {
-        let f = Filters::parse(raw);
+        let f = Filters::parse(raw, today());
         let (mut view, mut date) = (View::Month, None);
         for (k, v) in url::form_urlencoded::parse(raw.as_bytes()) {
             match k.as_ref() {

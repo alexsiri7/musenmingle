@@ -465,7 +465,8 @@ cron ─────▶ |  musenmingle-ingest   |        |       musenmingle-api
   recorded by ingest). Read-only; browser access is
   limited to `CORS_ORIGINS`.
 - **Web pages** (`src/web.rs`, `src/web.css`): server-rendered HTML from the
-  same process, for people rather than programs. `GET /` lists upcoming
+  same process, for people rather than programs. `GET /` (`src/web/home.rs`,
+  its filters in `src/web/filters.rs`) lists upcoming
   events (from today, London) with a plain GET filter form — dates,
   category, free only, and a preset "near" area (Central & South Bank,
   East, King's Cross, South Kensington) mapped to `near`+`radius_km` — so
