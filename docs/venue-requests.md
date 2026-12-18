@@ -44,7 +44,8 @@ deleted 90 days after it reaches us (or once it is filed, if that is
 later), so copy anything you still need for a reply before then.
 
 (`.github/ISSUE_TEMPLATE/venue-request.md` stays for internal use; it is not
-linked from public pages because the repository is private.)
+linked from public pages: the repository is public, but visitors have no use
+for links into it.)
 
 Every change below is a normal PR with a **new** migration (migrations are
 append-only); it takes effect when Railway deploys `main` (the API service's

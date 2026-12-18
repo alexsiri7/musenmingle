@@ -1338,7 +1338,7 @@ async fn sources(State(state): State<AppState>) -> Response {
                                 td { (text(&run["errors"])) }
                                 td {
                                     span class={ "status status-" (status) } { (status) }
-                                    // The issue link points into the private repo (#57).
+                                    // Visitors have no use for the issue link into the repo (#57).
                                     @if !s["issue_url"].is_null() {
                                         " " span class="small" { "(we're on it)" }
                                     }

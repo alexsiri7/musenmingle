@@ -132,7 +132,7 @@ fn assert_html(p: &Page) {
     );
     assert!(p.body.contains("\" defer></script>"));
     assert!(!p.body.contains(" onclick="));
-    // Never link into the private repo (#57).
+    // Never link into the GitHub repo (#57).
     assert!(!p.body.contains("github.com/alexsiri7/"), "{}", p.body);
     // Never hotlink: every image is one of our own thumbnails.
     for img in p.body.split("<img ").skip(1) {
@@ -1177,7 +1177,7 @@ async fn sources_page_renders_the_sources_api_data() {
         p.body
             .contains("<time datetime=\"2026-09-25\">25 Sep 2026</time>")
     );
-    // Never link into the private repo (#57).
+    // Never link into the GitHub repo (#57).
     assert!(!p.body.contains("github.com/alexsiri7/"), "{}", p.body);
     assert!(p.body.contains("Never"));
     assert!(p.body.contains("Not yet"));
@@ -1223,7 +1223,7 @@ async fn suggestion_form_files_an_issue_and_reports_outcomes() {
     assert_eq!(p.status, StatusCode::CREATED, "{}", p.body);
     assert_html(&p);
     assert!(p.body.contains("<strong>example-gallery.org.uk</strong>"));
-    // Never link into the private repo (#57).
+    // Never link into the GitHub repo (#57).
     assert!(!p.body.contains("github.com/alexsiri7/"), "{}", p.body);
     assert!(
         p.body.contains("Thanks — we&#39;ll take a look at")
@@ -1265,7 +1265,7 @@ async fn suggestion_form_files_an_issue_and_reports_outcomes() {
         "{}",
         p.body
     );
-    // Never link into the private repo (#57).
+    // Never link into the GitHub repo (#57).
     assert!(!p.body.contains("github.com/alexsiri7/"), "{}", p.body);
 
     // Missing field: a friendly 400 page, not a plain-text rejection.
