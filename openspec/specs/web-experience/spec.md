@@ -117,7 +117,7 @@ A map page SHALL list events on now or starting within the next few hours (or la
 
 ### Requirement: Pages are self-contained, private and work without JavaScript
 
-Every page SHALL be server-rendered, escape all data, and work fully without JavaScript, with script only as enhancement. Pages SHALL load no third-party scripts, fonts, images or embeds, SHALL enforce a strict content security policy with no inline scripts or styles, SHALL set no cookies, and SHALL NOT link into the private code repository. Links SHALL be http(s) only.
+Every page SHALL be server-rendered, escape all data, and work fully without JavaScript, with script only as enhancement. Pages SHALL load no third-party scripts, fonts, images or embeds, SHALL enforce a strict content security policy with no inline scripts or styles, SHALL set no cookies, and SHALL NOT link into the code repository, which is public but of no use to visitors. Links SHALL be http(s) only.
 
 #### Scenario: JavaScript disabled
 - GIVEN a browser with JavaScript off

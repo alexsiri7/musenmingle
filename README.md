@@ -491,7 +491,8 @@ cron ─────▶ |  musenmingle-ingest   |        |       musenmingle-api
   minimum fill time, a per-IP rate limit and the forms' daily issue cap
   against spam; see
   [docs/venue-requests.md](docs/venue-requests.md). Public pages never link
-  into the (private) GitHub repository.
+  into the GitHub repository: it is public, but visitors have no use for
+  those links.
   `GET /sources` is the `/v1/sources` data as a table;
   each source links to `/?source=<key>` (only its events, with a clearable
   "From: <source>" chip), and "Sites we couldn't use" lists

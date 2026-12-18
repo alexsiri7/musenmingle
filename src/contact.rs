@@ -4,7 +4,7 @@
 //! A request is validated, stored in `events.contact_requests` and turned
 //! into a `venue-request` GitHub issue through the same server-side
 //! [`IssueFiler`] as site suggestions, so venues need no GitHub account and
-//! never see the (private) repository. The issue carries only the row id,
+//! never need to visit the repository. The issue carries only the row id,
 //! the request type and the domain: the website as given, the details and
 //! the optional reply email stay in the database and are never sent to
 //! GitHub, where coding agents read issues.

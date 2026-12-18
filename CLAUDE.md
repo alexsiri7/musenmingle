@@ -117,9 +117,10 @@ There is no local Docker; never try to use testcontainers.
     sees, the "✨ AI note" label, zero-retention chat model, the embedding
     model's retention, no visitor data). If you change any of that
     behaviour, update the page (`web::about`) in the same PR. Public HTML
-    never links into the private GitHub repo (`github.com/alexsiri7/…`;
-    tests assert it), and a contact request's reply email never goes to
-    GitHub (only the `events.contact_requests` row id does).
+    never links into the GitHub repo (`github.com/alexsiri7/…`; tests
+    assert it; it is public, but visitors have no use for those links),
+    and a contact request's reply email never goes to GitHub (only the
+    `events.contact_requests` row id does).
 12. **Sites we decided not to scrape go in `events.refused_sources`** (via a
     new migration, with reason and issue link) when a `new-scraper` issue is
     closed as not possible; see `docs/adding-a-scraper.md`. Never retry them.
