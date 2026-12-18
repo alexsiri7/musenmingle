@@ -8,7 +8,8 @@ needed. Each request:
 - is stored in `events.contact_requests` (type, URL, registrable domain,
   details, optional reply email, salted IP hash, status, issue number) and
   deleted 90 days after it arrived (`repo::FORM_DATA_RETENTION_DAYS`, by
-  every ingest tick);
+  every ingest tick), or once it is filed if it is still `pending_issue`
+  then;
 - arrives as a GitHub issue labelled **`venue-request`**, titled
   "Venue request: <domain> (<type>, request <id>)", filed by the API with the server-side
   `GITHUB_TOKEN`. The issue carries only the row id ("contact request
@@ -39,8 +40,8 @@ listings within 7 days of confirming the request comes from the venue** (see
 "Confirm it's the venue" below), so the owner checks the `venue-request`
 label at least **weekly**. Reply (if an email was given) from your own mail client,
 then note it on the issue. The About page also promises the request is
-deleted 90 days after it reaches us, so copy anything you still need for a
-reply before then.
+deleted 90 days after it reaches us (or once it is filed, if that is
+later), so copy anything you still need for a reply before then.
 
 (`.github/ISSUE_TEMPLATE/venue-request.md` stays for internal use; it is not
 linked from public pages because the repository is private.)

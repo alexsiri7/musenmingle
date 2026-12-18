@@ -409,7 +409,8 @@ cron ─────▶ |  musenmingle-ingest   |        |       musenmingle-api
   step with the stored facts, runs the [AI enrichment](#ai-enrichment)
   pass (when `REQUESTY_API_KEY` is set), files issues for site suggestions
   and contact requests the API left pending, and finally purges form data
-  past its 90-day retention (`repo::purge_form_submissions`).
+  past its 90-day retention, skipping rows not filed yet
+  (`repo::purge_form_submissions`).
 - **Content policy** (see [Content policy](#content-policy)): per-source
   `display_name`, `store_description`, `store_image` and `policy_note` on
   `events.sources`; description excerpts; self-hosted, credited thumbnails
@@ -438,7 +439,8 @@ cron ─────▶ |  musenmingle-ingest   |        |       musenmingle-api
   labelled `new-scraper` from `.github/ISSUE_TEMPLATE/new-scraper.md`
   (only the registrable domain and the row id; the note and full URL
   stay in the database; both the note and the submitter's IP hash are
-  cleared after 90 days, while the row stays for the domain dedupe); if
+  cleared after 90 days, or once it is filed if that is later, while the
+  row stays for the domain dedupe); if
   GitHub fails the row stays `pending` and the next ingest run files it
   (adopting an open issue with the same title). Invalid input gets 400
   `invalid`. Each client IP (stored only as an HMAC-SHA256 keyed by
