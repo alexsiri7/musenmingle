@@ -1385,8 +1385,14 @@ async fn about_page_states_our_approach_with_all_anchors() {
     }
     let days = musenmingle::repo::FORM_DATA_RETENTION_DAYS;
     for text in [
-        format!("We delete your note and the IP hash {days} days after you send them."),
-        format!("email address included, {days} days after it reaches us."),
+        format!(
+            "We delete your note and the IP hash {days} days after you send them, or once \
+             your suggestion reaches our issue tracker if that takes longer."
+        ),
+        format!(
+            "email address included, {days} days after it reaches us, or once it reaches \
+             our issue tracker if that takes longer."
+        ),
     ] {
         assert!(p.body.contains(&text), "missing {text:?}");
     }

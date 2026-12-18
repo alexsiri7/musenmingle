@@ -3130,36 +3130,52 @@ pub async fn held_form_counts(pool: &PgPool) -> sqlx::Result<(i64, i64)> {
 }
 
 /// Days a contact request, and a site suggestion's note and IP hash, are kept
-/// after they reach us (stated on `/about#your-data`).
+/// after they reach us, or until they are filed as a GitHub issue if that is
+/// later (stated on `/about#your-data`).
 pub const FORM_DATA_RETENTION_DAYS: i64 = 90;
 
 /// What [`purge_form_submissions`] changed.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct FormPurge {
     pub contact_requests_deleted: u64,
+    /// Suggestions whose note was redacted. A suggestion past the cutoff
+    /// with no note (only a stray IP hash) still gets its hash cleared, but
+    /// doesn't bump this count: there was no free text to report on.
     pub suggestions_cleared: u64,
 }
 
 /// Delete contact requests older than [`FORM_DATA_RETENTION_DAYS`] and clear
 /// older site suggestions' note and IP hash (idempotent; run by every ingest
-/// tick). Suggestion rows themselves stay: their `(domain)` index is what
-/// keeps a site from being queued twice.
+/// tick). Rows still waiting to be filed (`pending_issue` / `pending`) are
+/// kept until they are, so the owner always gets to see them. Suggestion rows
+/// themselves stay: their `(domain)` index is what keeps a site from being
+/// queued twice.
 pub async fn purge_form_submissions(pool: &PgPool, now: DateTime<Utc>) -> sqlx::Result<FormPurge> {
     let cutoff = now - chrono::Duration::days(FORM_DATA_RETENTION_DAYS);
-    let contact_requests_deleted =
-        sqlx::query("DELETE FROM events.contact_requests WHERE created_at < $1")
-            .bind(cutoff)
-            .execute(pool)
-            .await?
-            .rows_affected();
-    let suggestions_cleared = sqlx::query(
-        "UPDATE events.site_suggestions SET note = NULL, submitter_ip_hash = NULL
-         WHERE created_at < $1 AND (note IS NOT NULL OR submitter_ip_hash IS NOT NULL)",
+    let contact_requests_deleted = sqlx::query(
+        "DELETE FROM events.contact_requests
+         WHERE created_at < $1 AND status <> 'pending_issue'",
     )
     .bind(cutoff)
     .execute(pool)
     .await?
     .rows_affected();
+    let suggestions_cleared: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM events.site_suggestions
+         WHERE created_at < $1 AND status <> 'pending' AND note IS NOT NULL",
+    )
+    .bind(cutoff)
+    .fetch_one(pool)
+    .await?;
+    sqlx::query(
+        "UPDATE events.site_suggestions SET note = NULL, submitter_ip_hash = NULL
+         WHERE created_at < $1 AND status <> 'pending'
+           AND (note IS NOT NULL OR submitter_ip_hash IS NOT NULL)",
+    )
+    .bind(cutoff)
+    .execute(pool)
+    .await?;
+    let suggestions_cleared = suggestions_cleared as u64;
     Ok(FormPurge {
         contact_requests_deleted,
         suggestions_cleared,

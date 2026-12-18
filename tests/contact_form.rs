@@ -653,6 +653,13 @@ async fn expired_form_data_is_purged() {
             old,
         ),
         ("old-duplicate.org", "duplicate", None, None, old),
+        (
+            "old-unfiled.org",
+            "pending",
+            None,
+            Some("unfiled note"),
+            old,
+        ),
         ("fresh.org", "pending", None, Some("fresh note"), recent),
     ] {
         sqlx::query(
@@ -674,18 +681,24 @@ async fn expired_form_data_is_purged() {
     assert_eq!(
         purged,
         repo::FormPurge {
-            contact_requests_deleted: 2,
-            suggestions_cleared: 2,
+            contact_requests_deleted: 1,
+            suggestions_cleared: 1,
         }
     );
     let contacts: Vec<(String, Option<String>)> =
-        sqlx::query_as("SELECT domain, reply_email FROM events.contact_requests")
+        sqlx::query_as("SELECT domain, reply_email FROM events.contact_requests ORDER BY id")
             .fetch_all(&pool)
             .await
             .unwrap();
     assert_eq!(
         contacts,
-        [("recent.org".to_string(), Some("me@example.org".to_string()))]
+        [
+            (
+                "old-pending.org".to_string(),
+                Some("me@example.org".to_string())
+            ),
+            ("recent.org".to_string(), Some("me@example.org".to_string())),
+        ]
     );
     type Suggestion = (
         String,
@@ -733,6 +746,14 @@ async fn expired_form_data_is_purged() {
                 None
             ),
             s(
+                "https://old-unfiled.org",
+                "old-unfiled.org",
+                "pending",
+                None,
+                Some("unfiled note"),
+                Some("hash")
+            ),
+            s(
                 "https://fresh.org",
                 "fresh.org",
                 "pending",
@@ -747,6 +768,41 @@ async fn expired_form_data_is_purged() {
         repo::purge_form_submissions(&pool, now).await.unwrap(),
         repo::FormPurge::default()
     );
+
+    // Once filed, the old unfiled rows go like any other.
+    sqlx::query(
+        "UPDATE events.contact_requests SET status = 'filed' WHERE domain = 'old-pending.org'",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "UPDATE events.site_suggestions SET status = 'accepted', github_issue_number = 8
+         WHERE domain = 'old-unfiled.org'",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        repo::purge_form_submissions(&pool, now).await.unwrap(),
+        repo::FormPurge {
+            contact_requests_deleted: 1,
+            suggestions_cleared: 1,
+        }
+    );
+    let unfiled: (Option<String>, Option<String>) = sqlx::query_as(
+        "SELECT note, submitter_ip_hash FROM events.site_suggestions
+         WHERE domain = 'old-unfiled.org'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(unfiled, (None, None));
+    let remaining: Vec<(String,)> = sqlx::query_as("SELECT domain FROM events.contact_requests")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(remaining, [("recent.org".to_string(),)]);
     pool.close().await;
     db.drop_db().await;
 }

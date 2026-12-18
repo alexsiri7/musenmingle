@@ -22,7 +22,8 @@
 //!    left pending, in that order, within the forms' daily cap, and send the owner's daily
 //!    digest while the cap holds some back (`crate::issue_cap`), then delete
 //!    contact requests and clear suggestions' notes and IP hashes older than
-//!    `repo::FORM_DATA_RETENTION_DAYS` (`repo::purge_form_submissions`).
+//!    `repo::FORM_DATA_RETENTION_DAYS` that have been filed
+//!    (`repo::purge_form_submissions`).
 
 use std::time::Duration;
 
