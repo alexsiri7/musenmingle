@@ -129,16 +129,19 @@ fn element_text(e: ElementRef<'_>) -> String {
     clean_text(&e.text().collect::<Vec<_>>().join(" "))
 }
 
-/// Drupal's front controller, as card links spell it.
-const FRONT_CONTROLLERS: &[&str] = &["/index.php", "/index%2ephp", "/index%2Ephp"];
+/// Drupal's front controller, as card links spell it (percent-encoding case
+/// is not guaranteed, and `Url` keeps it as written).
+const FRONT_CONTROLLER: &str = "/index%2ephp";
 
 /// `(year, slug)` of a `/whats-on/<year>/event/<slug>` path, also behind
-/// [`FRONT_CONTROLLERS`].
+/// [`FRONT_CONTROLLER`].
 fn event_path_parts(path: &str) -> Option<(&str, &str)> {
-    let path = FRONT_CONTROLLERS
-        .iter()
-        .find_map(|p| path.strip_prefix(p))
-        .unwrap_or(path);
+    let path = match path.get(..FRONT_CONTROLLER.len()) {
+        Some(prefix) if prefix.eq_ignore_ascii_case(FRONT_CONTROLLER) => {
+            &path[FRONT_CONTROLLER.len()..]
+        }
+        _ => path,
+    };
     let rest = path.strip_prefix("/whats-on/")?;
     let (year, slug) = rest.split_once("/event/")?;
     let valid = year.len() == 4
