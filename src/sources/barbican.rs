@@ -10,7 +10,9 @@
 //!   club nights beyond what those list.) Each is a Drupal view paginated with a
 //!   `a[rel=next]` "Load More" link (`?page=1`, `?page=2`, …). Cards are
 //!   `article.listing--event`; only `/whats-on/<year>/event/<slug>` links are
-//!   kept (series pages are hubs). The same slug can exist under two years
+//!   kept (series pages are hubs). Some cards link through Drupal's front
+//!   controller instead (`/index%2ephp/whats-on/…`, scraper check #551), which
+//!   serves the same page: those are kept under the clean path. The same slug can exist under two years
 //!   (a tour repeated in 2026 and 2027), so the source id is `<year>/<slug>`.
 //!   Each card's image and title are kept for its detail page.
 //! * The title is the listing card's (`h2.listing-title`): the detail page
@@ -127,8 +129,19 @@ fn element_text(e: ElementRef<'_>) -> String {
     clean_text(&e.text().collect::<Vec<_>>().join(" "))
 }
 
-/// `(year, slug)` of a `/whats-on/<year>/event/<slug>` path.
+/// Drupal's front controller, as card links spell it (percent-encoding case
+/// is not guaranteed, and `Url` keeps it as written).
+const FRONT_CONTROLLER: &str = "/index%2ephp";
+
+/// `(year, slug)` of a `/whats-on/<year>/event/<slug>` path, also behind
+/// [`FRONT_CONTROLLER`].
 fn event_path_parts(path: &str) -> Option<(&str, &str)> {
+    let path = match path.get(..FRONT_CONTROLLER.len()) {
+        Some(prefix) if prefix.eq_ignore_ascii_case(FRONT_CONTROLLER) => {
+            &path[FRONT_CONTROLLER.len()..]
+        }
+        _ => path,
+    };
     let rest = path.strip_prefix("/whats-on/")?;
     let (year, slug) = rest.split_once("/event/")?;
     let valid = year.len() == 4
@@ -161,8 +174,11 @@ pub fn parse_listing(html: &str) -> ListingPage {
         if u.host_str() != Some("www.barbican.org.uk") || u.query().is_some() {
             continue;
         }
-        let path = u.path().to_string();
-        if event_path_parts(&path).is_none() || event_paths.contains(&path) {
+        let Some((year, slug)) = event_path_parts(u.path()) else {
+            continue;
+        };
+        let path = format!("/whats-on/{year}/event/{slug}");
+        if event_paths.contains(&path) {
             continue;
         }
         if let Some(Ok(img)) = card
@@ -643,6 +659,31 @@ mod tests {
                 "/whats-on/2026/event/whole".to_string(),
                 "Robert Ryman: The Real Thing".to_string()
             )])
+        );
+    }
+
+    #[test]
+    fn front_controller_links_are_kept_in_any_case() {
+        let card = |href: &str| {
+            format!(
+                r#"<article class="listing--event">
+                <a class="search-listing__link" href="{href}"></a>
+                </article>"#
+            )
+        };
+        let html = format!(
+            "<html><body>{}{}{}</body></html>",
+            card("/index%2ephp/whats-on/2026/event/lower"),
+            card("/index%2Ephp/whats-on/2026/event/upper-hex"),
+            card("/INDEX%2EPHP/whats-on/2026/event/shouted"),
+        );
+        assert_eq!(
+            parse_listing(&html).event_paths,
+            [
+                "/whats-on/2026/event/lower",
+                "/whats-on/2026/event/upper-hex",
+                "/whats-on/2026/event/shouted",
+            ]
         );
     }
 

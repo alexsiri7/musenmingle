@@ -249,6 +249,26 @@ fn an_off_site_partner_symposium_is_out_of_scope() {
 }
 
 #[test]
+fn front_controller_card_links_are_kept_under_the_clean_path() {
+    // Scraper check #551: most of these cards link to
+    // `/index%2ephp/whats-on/…`.
+    let page = parse_listing(&fixture(&format!("{DIR}/qa-2026-12-18.html")));
+    for id in [
+        "2026/yuko-mohri-in-concert",
+        "2026/robert-ryman-the-real-thing",
+        "2027/architecture-on-stage-peter-apps",
+        "2027/architecture-on-stage-onkruid",
+        "2027/uprising-in-the-wake",
+        "2027/ryman-in-rhythm-soweto-kinch",
+    ] {
+        let path = event_path(id);
+        assert!(page.event_paths.contains(&path), "{id} is not listed");
+        assert!(page.titles.contains_key(&path), "{id} has no title");
+    }
+    assert!(page.event_paths.iter().all(|p| p.starts_with("/whats-on/")));
+}
+
+#[test]
 fn every_detail_fixture_is_linked_from_a_listing() {
     let linked: Vec<String> = LISTINGS
         .iter()
