@@ -391,3 +391,27 @@ fn start_without_year_snapshot() {
         serde_json::json!({ "payload": raw.payload, "event": event })
     );
 }
+
+/// An exhibition whose start leaves out the month and year its end gives
+/// (#539): "Thursday 14 - Sunday 17 January 2027".
+#[test]
+fn start_without_month_snapshot() {
+    let p = "/event/tamil-roots-living-traditions/";
+    let detail = parse_detail(&detail_html(slug(p))).expect("detail");
+    let site: Url = SITE.parse().unwrap();
+    let raw = detail_event(p, &site.join(p).unwrap(), &detail);
+    let event = WilliamMorrisGallery::new(site)
+        .normalise(&raw)
+        .expect("normalise")
+        .expect("in scope");
+    assert_eq!(event.category, Category::Exhibition);
+    assert_eq!(event.starts_at.to_rfc3339(), "2027-01-14T00:00:00+00:00");
+    assert_eq!(
+        event.ends_at.unwrap().to_rfc3339(),
+        "2027-01-17T00:00:00+00:00"
+    );
+    insta::assert_json_snapshot!(
+        "william_morris_gallery_start_without_month",
+        serde_json::json!({ "payload": raw.payload, "event": event })
+    );
+}
