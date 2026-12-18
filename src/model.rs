@@ -1,6 +1,7 @@
 //! Core data types shared by sources, normalisation and the repository.
 
 use chrono::{DateTime, Utc};
+use chrono_tz::Europe::London;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 
@@ -133,6 +134,61 @@ pub fn next_session(sessions: &[Session], now: DateTime<Utc>) -> Option<(Session
         .map(|s| (*s, sessions.len()))
 }
 
+/// Where an event stands at `now`, in London dates: the detail page's
+/// status line.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EventStatus {
+    /// Past its end or, without an end, a day it started before today.
+    Ended,
+    /// Started and on: "On now", "Today" (started today with no end known,
+    /// so only known to be today), or its opening hours' status while open.
+    Live(String),
+    /// Started, but its opening hours have it closed: their status ("Opens
+    /// today at 10:00", "Closed now", ...).
+    Closed(String),
+    /// Yet to start: "Starts today", "Starts tomorrow" or "Starts in N days".
+    Upcoming(String),
+}
+
+impl EventStatus {
+    pub fn at(
+        start: DateTime<Utc>,
+        end: Option<DateTime<Utc>>,
+        hours: Option<&crate::hours::OpeningHours>,
+        now: DateTime<Utc>,
+    ) -> EventStatus {
+        let today = now.with_timezone(&London).date_naive();
+        let start_day = start.with_timezone(&London).date_naive();
+        let over = match end {
+            Some(end) => end < now,
+            None => start_day < today,
+        };
+        if over {
+            return EventStatus::Ended;
+        }
+        if start <= now {
+            return match (hours, end) {
+                (Some(h), _) if h.is_open_at(now) => EventStatus::Live(h.today_status(now)),
+                (Some(h), _) => EventStatus::Closed(h.today_status(now)),
+                (None, Some(_)) => EventStatus::Live("On now".into()),
+                (None, None) => EventStatus::Live("Today".into()),
+            };
+        }
+        EventStatus::Upcoming(match (start_day - today).num_days() {
+            0 => "Starts today".to_string(),
+            1 => "Starts tomorrow".to_string(),
+            n => format!("Starts in {n} days"),
+        })
+    }
+
+    pub fn text(&self) -> &str {
+        match self {
+            EventStatus::Ended => "Ended",
+            EventStatus::Live(t) | EventStatus::Closed(t) | EventStatus::Upcoming(t) => t,
+        }
+    }
+}
+
 /// Price information after parsing.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Price {
@@ -207,5 +263,78 @@ impl NewEvent {
         } else {
             Vec::new()
         };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::hours::{HoursRule, OpeningHours};
+    use chrono::NaiveTime;
+
+    fn t(s: &str) -> DateTime<Utc> {
+        s.parse().unwrap()
+    }
+
+    #[test]
+    fn event_status_says_where_an_event_stands() {
+        let now = t("2026-10-01T12:00:00Z");
+        let s = |a: &str, b: Option<&str>| EventStatus::at(t(a), b.map(t), None, now);
+        assert_eq!(
+            s("2026-09-01T00:00:00Z", Some("2027-01-03T00:00:00Z")),
+            EventStatus::Live("On now".into())
+        );
+        assert_eq!(
+            s("2026-09-01T00:00:00Z", Some("2026-09-30T00:00:00Z")),
+            EventStatus::Ended
+        );
+        assert_eq!(s("2026-09-30T18:00:00Z", None), EventStatus::Ended);
+        assert_eq!(
+            s("2026-10-01T18:00:00Z", None),
+            EventStatus::Upcoming("Starts today".into())
+        );
+        assert_eq!(
+            s("2026-10-01T10:00:00Z", None),
+            EventStatus::Live("Today".into())
+        );
+        assert_eq!(
+            s("2026-10-02T18:00:00Z", None),
+            EventStatus::Upcoming("Starts tomorrow".into())
+        );
+        assert_eq!(
+            s("2026-10-05T18:00:00Z", None),
+            EventStatus::Upcoming("Starts in 4 days".into())
+        );
+    }
+
+    #[test]
+    fn a_running_event_with_opening_hours_is_live_only_while_open() {
+        // Thu 1 Oct 2026, open 10:00-14:00 London (BST, UTC+1).
+        let hours = OpeningHours::new(vec![HoursRule {
+            days: vec![4],
+            opens: NaiveTime::from_hms_opt(10, 0, 0).unwrap(),
+            closes: NaiveTime::from_hms_opt(14, 0, 0).unwrap(),
+        }])
+        .unwrap();
+        let at = |now: &str| {
+            EventStatus::at(
+                t("2026-09-01T00:00:00Z"),
+                Some(t("2027-01-03T00:00:00Z")),
+                Some(&hours),
+                t(now),
+            )
+        };
+        assert_eq!(
+            at("2026-10-01T10:00:00Z"),
+            EventStatus::Live("Open now until 14:00".into())
+        );
+        assert_eq!(
+            at("2026-10-01T08:00:00Z"),
+            EventStatus::Closed("Opens today at 10:00".into())
+        );
+        assert_eq!(
+            at("2026-10-01T14:00:00Z"),
+            EventStatus::Closed("Closed now".into())
+        );
     }
 }

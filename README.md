@@ -475,7 +475,7 @@ cron ─────▶ |  musenmingle-ingest   |        |       musenmingle-api
   preset listings (`pick=` in `listing.rs`, SQL in `repo::pick_sql`) with
   live counts from one FILTER-aggregate query cached for 5 minutes, zero
   counts hidden; results are cards with a "More"
-  link on the same cursor as the API. `GET /events/{id}` shows every field,
+  link on the same cursor as the API. `GET /events/{id}` (`src/web/event_page.rs`) shows every field,
   the description as escaped paragraphs, each source link and an
   OpenStreetMap link. `GET /about` ("About & our approach", linked from
   the header and footer) states the site's objective and how it treats
