@@ -42,7 +42,7 @@
 //! * Every event is placed at the Gallery.
 
 use async_trait::async_trait;
-use chrono::{Datelike, NaiveDate, NaiveTime};
+use chrono::{Datelike, Months, NaiveDate, NaiveTime};
 use scraper::{ElementRef, Html, Node, Selector};
 use serde_json::{Value, json};
 use url::Url;
@@ -268,15 +268,24 @@ pub fn parse_date(s: &str) -> Option<NaiveDate> {
 
 /// A date or date range into its first and last day. A range's start may
 /// leave out the year its end gives ("Saturday 1 May - Sunday 19 September
-/// 2027"); it is then the latest such day on or before the end.
+/// 2027"), or the month and year ("Thursday 14 - Sunday 17 January 2027");
+/// it is then the latest such day on or before the end.
 pub fn parse_dates(s: &str) -> Option<(NaiveDate, NaiveDate)> {
     match s.split_once(['-', '–']) {
         Some((a, b)) => {
             let last = parse_date(b)?;
             let first = parse_date(a).or_else(|| {
-                [last.year(), last.year() - 1]
+                let a = a.trim();
+                let month = last.with_day(1)?;
+                let years = [last.year(), last.year() - 1].map(|y| format!("{a} {y}"));
+                let months = [Some(month), month.checked_sub_months(Months::new(1))]
                     .into_iter()
-                    .filter_map(|y| parse_date(&format!("{} {y}", a.trim())))
+                    .flatten()
+                    .map(|m| format!("{a} {}", m.format("%B %Y")));
+                years
+                    .into_iter()
+                    .chain(months)
+                    .filter_map(|s| parse_date(&s))
                     .find(|d| *d <= last)
             })?;
             Some((first, last))
@@ -560,6 +569,15 @@ mod tests {
         assert_eq!(
             parse_dates("Friday 4 December - Sunday 14 March 2027"),
             Some((d(2026, 12, 4), d(2027, 3, 14)))
+        );
+        // ... or its month and year (#539), then the end's month or the one before.
+        assert_eq!(
+            parse_dates("Thursday 14 - Sunday 17 January 2027"),
+            Some((d(2027, 1, 14), d(2027, 1, 17)))
+        );
+        assert_eq!(
+            parse_dates("Thursday 31 - Sunday 3 January 2027"),
+            Some((d(2026, 12, 31), d(2027, 1, 3)))
         );
         // A weekday that doesn't fit either year is not guessed at.
         assert_eq!(parse_dates("Monday 1 May - Sunday 19 September 2027"), None);

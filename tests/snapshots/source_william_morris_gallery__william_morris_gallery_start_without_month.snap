@@ -1,0 +1,44 @@
+---
+source: tests/source_william_morris_gallery.rs
+expression: "serde_json::json!({ \"payload\": raw.payload, \"event\": event })"
+---
+{
+  "event": {
+    "address": "Lloyd Park, Forest Road, Walthamstow, London E17 4PP",
+    "all_day": true,
+    "category": "exhibition",
+    "dedupe_key": "tamil-roots-living-traditions-hands-that-create-cultures-that-connect|2027-01-14|william-morris",
+    "description": "A special exhibition in celebration of Tamil Heritage Month. Presented by the Federation of Tamil Organisations Waltham Forest. Step into the world of Tamil homes and craft, where a courtyard gathers generations, a palm leaf becomes an everyday object, and the sun shapes seasons and celebrations, to discover the living traditions that connect people, place and belonging. A home holds more than the objects within it. It holds the skills, memories and ways of living passed from one generation to the next. Tamil Roots, Living Traditions invites visitors to explore this inheritance through Tamil homes, palm leaf artistry and the traditions surrounding the sun and Thai Pongal. Presented by the Federation of Tamil Organisations Waltham Forest in collaboration with William Morris Gallery, this Tamil Heritage Month exhibition brings together house models, household objects and craft displays, drawing on Tamil heritage and the domestic and making traditions of Tamil Eelam. Three connected themes explore how people create a home, work with the materials around them and mark the rhythms of the year. The Tamil Home takes visitors into the spaces and objects of everyday domestic life. Models of traditional homes, including courtyard houses, sit alongside kolam patterns, oil lamps and household utensils. Together, they invite us to consider how a home makes room for gathering, hospitality and the sharing of knowledge. For visitors familiar with these traditions, an object may bring back a particular person or place; for others, it offers an introduction to the intimate details of Tamil life. Panai Olai – Palm Leaf Crafts follows the relationship between a natural material and the hands that give it form. Baskets, boxes and mats reveal how makers turn palmyra leaves into objects designed to be used, carried and lived with. Their patterns and construction bring usefulness and beauty together, offering a close look at skills passed through practice, observation and teaching. This theme connects craft to the landscapes and livelihoods from which it grows, and to the people who keep that knowledge in use. The Sun and Thai Pongal extends the journey from the home to the wider natural world. Through displays exploring the Tamil calendar, seasonal cycles and the harvest festival of Thai Pongal, visitors can discover how the sun connects the passage of time with cultivation, thanksgiving and celebration. It offers a way to understand how attention to nature becomes part of family and community life. Developed in connection with the Gallery’s exhibition Earthly Paradise: Radical Living in the UK this exhibition opens a conversation about how our homes and everyday practices express what we value. It welcomes visitors of all backgrounds to encounter Tamil heritage through familiar human experiences: making something useful, gathering with others, celebrating a harvest and carrying a sense of home across generations and places. Accompanying FREE activities School workshops are planned for Friday 15 January 2027 with students taking part in a palmyra craft demonstration and a practical activity making simple puzzles from areca palm leaves. Sessions are planned to last 30 minutes and are aimed at pupils in Years 3 to 5. These must be booked in advance. Drop in children’s activities workshops take place on Saturday 16 January 2027 offering the same activities for visitors. From 2.30-4.30pm. Choose a 2.30pm or 3.30pm slot – reserve a place using the ‘book’ button. Tamil Heritage Month 2027 activities are supported by Waltham Forest Council’s Fellowship Fund",
+    "ends_at": "2027-01-17T00:00:00Z",
+    "image_url": "https://www.wmgallery.org.uk/wp-content/uploads/2026/12/3-to-2-crop-v2.jpeg",
+    "lat": 51.5913,
+    "lng": -0.0203,
+    "price": {
+      "currency": null,
+      "is_free": false,
+      "max": null,
+      "min": null
+    },
+    "starts_at": "2027-01-14T00:00:00Z",
+    "tags": [],
+    "title": "Tamil Roots, Living Traditions: Hands that create, cultures that connect",
+    "url": "https://www.wmgallery.org.uk/event/tamil-roots-living-traditions/",
+    "venue_name": "William Morris Gallery"
+  },
+  "payload": {
+    "categories": [
+      "all-ages",
+      "exhibition-type",
+      "families",
+      "workshops"
+    ],
+    "dates_text": "Thursday 14 - Sunday 17 January 2027",
+    "description": "A special exhibition in celebration of Tamil Heritage Month. Presented by the Federation of Tamil Organisations Waltham Forest. Step into the world of Tamil homes and craft, where a courtyard gathers generations, a palm leaf becomes an everyday object, and the sun shapes seasons and celebrations, to discover the living traditions that connect people, place and belonging. A home holds more than the objects within it. It holds the skills, memories and ways of living passed from one generation to the next. Tamil Roots, Living Traditions invites visitors to explore this inheritance through Tamil homes, palm leaf artistry and the traditions surrounding the sun and Thai Pongal. Presented by the Federation of Tamil Organisations Waltham Forest in collaboration with William Morris Gallery, this Tamil Heritage Month exhibition brings together house models, household objects and craft displays, drawing on Tamil heritage and the domestic and making traditions of Tamil Eelam. Three connected themes explore how people create a home, work with the materials around them and mark the rhythms of the year. The Tamil Home takes visitors into the spaces and objects of everyday domestic life. Models of traditional homes, including courtyard houses, sit alongside kolam patterns, oil lamps and household utensils. Together, they invite us to consider how a home makes room for gathering, hospitality and the sharing of knowledge. For visitors familiar with these traditions, an object may bring back a particular person or place; for others, it offers an introduction to the intimate details of Tamil life. Panai Olai – Palm Leaf Crafts follows the relationship between a natural material and the hands that give it form. Baskets, boxes and mats reveal how makers turn palmyra leaves into objects designed to be used, carried and lived with. Their patterns and construction bring usefulness and beauty together, offering a close look at skills passed through practice, observation and teaching. This theme connects craft to the landscapes and livelihoods from which it grows, and to the people who keep that knowledge in use. The Sun and Thai Pongal extends the journey from the home to the wider natural world. Through displays exploring the Tamil calendar, seasonal cycles and the harvest festival of Thai Pongal, visitors can discover how the sun connects the passage of time with cultivation, thanksgiving and celebration. It offers a way to understand how attention to nature becomes part of family and community life. Developed in connection with the Gallery’s exhibition Earthly Paradise: Radical Living in the UK this exhibition opens a conversation about how our homes and everyday practices express what we value. It welcomes visitors of all backgrounds to encounter Tamil heritage through familiar human experiences: making something useful, gathering with others, celebrating a harvest and carrying a sense of home across generations and places. Accompanying FREE activities School workshops are planned for Friday 15 January 2027 with students taking part in a palmyra craft demonstration and a practical activity making simple puzzles from areca palm leaves. Sessions are planned to last 30 minutes and are aimed at pupils in Years 3 to 5. These must be booked in advance. Drop in children’s activities workshops take place on Saturday 16 January 2027 offering the same activities for visitors. From 2.30-4.30pm. Choose a 2.30pm or 3.30pm slot – reserve a place using the ‘book’ button. Tamil Heritage Month 2027 activities are supported by Waltham Forest Council’s Fellowship Fund",
+    "image_url": "https://www.wmgallery.org.uk/wp-content/uploads/2026/12/3-to-2-crop-v2.jpeg",
+    "price_text": "Location: Acanthus Room on the second floor of William Morris Gallery",
+    "sessions": [],
+    "subtitle": "Hands that create, cultures that connect",
+    "title": "Tamil Roots, Living Traditions",
+    "url": "https://www.wmgallery.org.uk/event/tamil-roots-living-traditions/"
+  }
+}
