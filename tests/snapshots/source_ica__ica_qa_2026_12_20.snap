@@ -1,0 +1,52 @@
+---
+source: tests/source_ica.rs
+expression: "[talk, gig]"
+---
+[
+  {
+    "title": "Visible Justice: 1948: The Colonial Present",
+    "description": "Visible Justice convenes Sim Chi Yin, Tareq Baconi and Avery Gordon for an evening examining how the legacies of 1948 in Palestine, Malaya and beyond continue to haunt the colonial present.",
+    "venue_name": "ICA",
+    "address": "The Mall, London SW1Y 5AH",
+    "lat": null,
+    "lng": null,
+    "starts_at": "2027-01-12T19:00:00Z",
+    "ends_at": null,
+    "all_day": false,
+    "price": {
+      "is_free": false,
+      "min": null,
+      "max": null,
+      "currency": null
+    },
+    "url": "https://www.ica.art/talks/visible-justice-1948-the-colonial-present",
+    "image_url": "https://www.ica.art/media/14730.png",
+    "category": "community",
+    "tags": [],
+    "dedupe_key": "visible-justice-1948-colonial-present|2027-01-12|ica"
+  },
+  {
+    "title": "Young x ICA",
+    "description": null,
+    "venue_name": "ICA",
+    "address": "The Mall, London SW1Y 5AH",
+    "lat": null,
+    "lng": null,
+    "starts_at": "2027-02-26T19:00:00Z",
+    "ends_at": null,
+    "all_day": false,
+    "price": {
+      "is_free": false,
+      "min": "24.50",
+      "max": "24.50",
+      "currency": "GBP"
+    },
+    "url": "https://www.ica.art/live/young-x-ica-2",
+    "image_url": null,
+    "category": "music",
+    "tags": [
+      "contemporary"
+    ],
+    "dedupe_key": "young-x-ica|2027-02-26|ica"
+  }
+]

@@ -21,7 +21,7 @@ expression: out
         "max": "10",
         "min": "10"
       },
-      "starts_at": "2026-09-30T17:00:00Z",
+      "starts_at": "2026-09-30T17:30:00Z",
       "tags": [],
       "title": "Book Launch: The Whole Routine by Edward Thomasson",
       "url": "https://www.ica.art/talks/book-launch-the-whole-routine-by-edward-thomasson",
@@ -52,7 +52,7 @@ expression: out
         "max": null,
         "min": null
       },
-      "starts_at": "2026-10-03T18:00:00Z",
+      "starts_at": "2026-10-03T18:30:00Z",
       "tags": [],
       "title": "Performance: My Tragedy",
       "url": "https://www.ica.art/talks/my-tragedy",

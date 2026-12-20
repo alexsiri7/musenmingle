@@ -27,6 +27,10 @@
 //!   the furthest-out concerts, are left out until they come nearer):
 //!   `.performance-list .performance`
 //!   gives "Thu, 01 Oct 2026" + "07:00 pm", timed in London wall clock. A
+//!   line in the page's side column naming the start ("Event start 7pm",
+//!   "Event begins 6:30pm", "7:30pm – Performance begins") wins over that
+//!   time, which is sometimes the doors time or wrong (#576); doors lines
+//!   are not read. A
 //!   detail page with no performance list at all (an untimed day such as
 //!   the Makers Market, #321) makes the day all-day; one whose performances
 //!   name no time for that day, or a missing detail page, is a parse error,
@@ -227,8 +231,16 @@ pub fn parse_listing(html: &str, section: Section) -> Vec<Value> {
     cards
 }
 
-/// What a detail page says: its performances (date and time lines) and
-/// the first line of its price text.
+/// Whether a detail-page line names the event's start.
+fn names_start(line: &str) -> bool {
+    words(line)
+        .iter()
+        .any(|w| matches!(w.as_str(), "start" | "starts" | "begin" | "begins"))
+}
+
+/// What a detail page says: its performances (date and time lines), the
+/// first line of its price text and the lines of its side column that
+/// name the start.
 pub fn parse_detail(html: &str) -> Value {
     let doc = Html::parse_document(html);
     let date_sel = selector("div.date");
@@ -244,7 +256,14 @@ pub fn parse_detail(html: &str) -> Value {
         .select(&selector("#price-range"))
         .next()
         .and_then(|e| e.text().map(clean_text).find(|t| !t.is_empty()));
-    json!({"performances": performances, "price_text": price})
+    let start_notes: Vec<String> = doc
+        .select(&selector("#detail-side"))
+        .next()
+        .into_iter()
+        .flat_map(|side| side.text().map(clean_text))
+        .filter(|line| names_start(line))
+        .collect();
+    json!({"performances": performances, "price_text": price, "start_notes": start_notes})
 }
 
 /// The stored payload for a card; `listed_on` is the London date of the
@@ -349,6 +368,22 @@ fn detail_time(detail: &Value, day: NaiveDate, listed_on: NaiveDate) -> Option<N
     })
 }
 
+/// The am/pm time of the first start note ("Event start 7pm", "Event
+/// begins 6:30pm", "7:30pm – Performance begins").
+fn noted_start(detail: &Value) -> Option<NaiveTime> {
+    detail["start_notes"]
+        .as_array()?
+        .iter()
+        .filter_map(Value::as_str)
+        .flat_map(|line| line.split(|c: char| c.is_whitespace() || matches!(c, '–' | '—' | '-')))
+        .map(|token| token.trim_matches(|c: char| ",.;:()".contains(c)))
+        .filter(|token| {
+            let token = token.to_lowercase();
+            token.ends_with("am") || token.ends_with("pm")
+        })
+        .find_map(|token| parse_time_range(token).map(|(t, _)| t))
+}
+
 /// Whether a fetched detail page has no performance list at all.
 fn lists_no_performances(detail: &Value) -> bool {
     detail["performances"].as_array().is_some_and(Vec::is_empty)
@@ -385,7 +420,10 @@ pub fn normalise_payload(p: &Value) -> Result<Option<NewEvent>, SourceError> {
             (london_midnight(first), last.map(london_midnight), true)
         }
         When::Day(day) => match detail_time(&p["detail"], day, listed_on) {
-            Some(time) => (london_to_utc(day.and_time(time)), None, false),
+            Some(time) => {
+                let time = noted_start(&p["detail"]).unwrap_or(time);
+                (london_to_utc(day.and_time(time)), None, false)
+            }
             None if lists_no_performances(&p["detail"]) => (london_midnight(day), None, true),
             None => {
                 return Err(SourceError::Parse(format!(
@@ -778,6 +816,46 @@ mod tests {
         assert!(!ev.all_day);
         assert_eq!(ev.starts_at.to_rfc3339(), "2026-09-30T17:00:00+00:00");
         assert_eq!(ev.ends_at, None);
+    }
+
+    #[test]
+    fn a_start_note_does_not_time_a_day_without_performances() {
+        let ev = normalise_payload(&payload(
+            "talks",
+            "all-events",
+            "Makers Market",
+            "Sun, 6 December",
+            json!({"performances": [], "price_text": null, "start_notes": ["Event start 7pm"]}),
+        ))
+        .unwrap()
+        .unwrap();
+        assert!(ev.all_day);
+        assert_eq!(ev.starts_at.to_rfc3339(), "2026-12-06T00:00:00+00:00");
+    }
+
+    #[test]
+    fn noted_start_reads_the_time_either_side_of_the_label() {
+        let t = |h, m| NaiveTime::from_hms_opt(h, m, 0);
+        let start = |notes: Value| noted_start(&json!({ "start_notes": notes }));
+        assert_eq!(start(json!(["Event begins 6:30pm"])), t(18, 30));
+        assert_eq!(start(json!(["7:30pm – Performance begins"])), t(19, 30));
+        assert_eq!(start(json!([])), None);
+        assert_eq!(noted_start(&json!({})), None);
+    }
+
+    #[test]
+    fn parse_detail_keeps_only_start_lines() {
+        let html = r#"<html><body><div id="detail-side">
+            <div class="performance-list"><div class="performance">
+              <div class="date">Tue, 12 Jan 2027</div><div class="time">12:00 pm</div>
+            </div></div>
+            <div id="price-range">£10</div>
+            <div>Friday 1 October, 7pm</div>
+            <div><br>Doors 6:30pm<br>Event start 7pm</div>
+        </div></body></html>"#;
+        let detail = parse_detail(html);
+        assert_eq!(detail["start_notes"], json!(["Event start 7pm"]));
+        assert_eq!(detail["performances"][0]["time"], "12:00 pm");
     }
 
     #[test]
