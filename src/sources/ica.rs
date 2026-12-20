@@ -819,20 +819,18 @@ mod tests {
     }
 
     #[test]
-    fn a_start_note_wins_over_the_performance_time() {
-        let mut detail = at("Tue, 12 Jan 2027", "12:00 pm");
-        detail["start_notes"] = json!(["Event start 7pm"]);
+    fn a_start_note_does_not_time_a_day_without_performances() {
         let ev = normalise_payload(&payload(
             "talks",
             "all-events",
-            "Visible Justice: 1948: The Colonial Present",
-            "Tue, 12 January 2027",
-            detail,
+            "Makers Market",
+            "Sun, 6 December",
+            json!({"performances": [], "price_text": null, "start_notes": ["Event start 7pm"]}),
         ))
         .unwrap()
         .unwrap();
-        assert!(!ev.all_day);
-        assert_eq!(ev.starts_at.to_rfc3339(), "2027-01-12T19:00:00+00:00");
+        assert!(ev.all_day);
+        assert_eq!(ev.starts_at.to_rfc3339(), "2026-12-06T00:00:00+00:00");
     }
 
     #[test]
