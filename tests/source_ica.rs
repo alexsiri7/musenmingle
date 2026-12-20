@@ -124,6 +124,43 @@ fn normalised_output_snapshot() {
     insta::assert_json_snapshot!("ica_normalised", out);
 }
 
+#[test]
+fn scraper_check_576_start_note_wins() {
+    // Scraper check #576: the performance list says 12:00 pm, the side
+    // column "Doors 6:30pm / Event start 7pm".
+    let site = Url::parse(SITE).unwrap();
+    let on = NaiveDate::from_ymd_opt(2026, 12, 20).unwrap();
+    let s = Ica::new(site.clone());
+    let card = parse_listing(
+        &fixture(&format!("{DIR}/qa-2026-12-20.html")),
+        Section::Talks,
+    )
+    .into_iter()
+    .find(|c| c["path"] == "/talks/visible-justice-1948-the-colonial-present")
+    .expect("listed");
+    assert!(needs_detail(&card, Section::Talks, on));
+    let detail = parse_detail(&fixture(&format!("{DIR}/qa-2026-12-20-2.html")));
+    let talk = s
+        .normalise(&raw_event(&card, Section::Talks, &site, on, Some(detail)))
+        .unwrap()
+        .unwrap();
+    assert!(!talk.all_day);
+    assert_eq!(talk.starts_at.to_rfc3339(), "2027-01-12T19:00:00+00:00");
+
+    // No note: the performance-list time stands.
+    let card = serde_json::json!({
+        "path": "/live/young-x-ica-2", "tab": "all-events", "title": "Young x ICA",
+        "date_text": "Fri, 26 February 2027", "description": null, "image": null,
+    });
+    let detail = parse_detail(&fixture(&format!("{DIR}/qa-2026-12-20-3.html")));
+    let gig = s
+        .normalise(&raw_event(&card, Section::Live, &site, on, Some(detail)))
+        .unwrap()
+        .unwrap();
+    assert_eq!(gig.starts_at.to_rfc3339(), "2027-02-26T19:00:00+00:00");
+    insta::assert_json_snapshot!("ica_qa_2026_12_20", [talk, gig]);
+}
+
 #[tokio::test]
 async fn fetches_the_listings_and_details_via_fetch_context() {
     let server = MockServer::start().await;
