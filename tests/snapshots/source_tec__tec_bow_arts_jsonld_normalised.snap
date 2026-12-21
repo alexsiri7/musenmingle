@@ -241,7 +241,28 @@ expression: "normalised(\"tec-bow-arts\", &raws)"
     "id": "/event/yoga-sessions-at-the-rum-factory-2/"
   },
   {
-    "event": null,
+    "event": {
+      "address": "181-183 Bow Road, London, E3 2SJ",
+      "all_day": false,
+      "category": "exhibition",
+      "dedupe_key": "educator-cpd-developing-relevant-inclusive-diverse-primary-art-curriculum-with-jasmin-bhanji|2026-10-15|bow-road-nunnery",
+      "description": "Join artist Jasmin Bhanji to hear about a two-year project curriculum development project we\\'ve worked on with five primary schools.",
+      "ends_at": "2026-10-15T18:30:00Z",
+      "image_url": "https://bowarts.org/wp-content/uploads/2026/09/Teacher-CPD-Website-Images.jpg",
+      "lat": 51.528885,
+      "lng": -0.0178442,
+      "price": {
+        "currency": "GBP",
+        "is_free": true,
+        "max": "0",
+        "min": "0"
+      },
+      "starts_at": "2026-10-15T16:30:00Z",
+      "tags": [],
+      "title": "Educator CPD: Developing a relevant, inclusive and diverse primary art curriculum with Jasmin Bhanji",
+      "url": "https://bowarts.org/event/developing-a-relevant-inclusive-and-diverse-primary-art-curriculum-with-jasmin-bhanji/",
+      "venue_name": "Bow Road & Nunnery Gallery"
+    },
     "id": "/event/developing-a-relevant-inclusive-and-diverse-primary-art-curriculum-with-jasmin-bhanji/"
   }
 ]

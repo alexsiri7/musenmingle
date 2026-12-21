@@ -16,7 +16,7 @@ use musenmingle::venues::{Resolver, is_own_venue};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use url::Url;
-use wiremock::matchers::{method, path, query_param, query_param_contains};
+use wiremock::matchers::{method, path, path_regex, query_param, query_param_contains};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 const SEED: &str = "migrations/20260927400002_seed_tec_venues.sql";
@@ -25,6 +25,7 @@ const CONFIG_UPDATES: &[&str] = &[
     "migrations/20261002000001_tec_bow_arts_categories.sql",
     "migrations/20261003000001_tec_slbi_categories.sql",
     "migrations/20261216100001_tec_own_venues.sql",
+    "migrations/20261221000001_tec_bow_arts_event_pages.sql",
     "migrations/20261222000001_tec_chats_palace_workshops.sql",
 ];
 const API_PATH: &str = "/wp-json/tribe/events/v1/events";
@@ -546,6 +547,71 @@ async fn list_only_venues_never_call_the_api() {
     let (_, config) = seed_row("tec-bow-arts");
     let raws = tec(&server, config).fetch(&ctx()).await.expect("fetch");
     assert_eq!(ids(&raws), ids(&list_view("tec-bow-arts")));
+}
+
+/// Scraper check 2026-12-21 (#578): the walk "Pictures and the Past" is
+/// listed at Royal Albert Wharf (E16 2QP) but its page gives a meeting
+/// point elsewhere (E16 2GU), and "Forest Bathing in Lesnes Abbey Woods"
+/// has no JSON-LD location while its card is filed at the Lakeside Centre
+/// like four other events. Bow Arts' pages use TEC's block editor.
+#[tokio::test]
+async fn bow_arts_qa_2026_12_21() {
+    let server = MockServer::start().await;
+    mount_open_robots(&server).await;
+    let list = fixture("scrapers/tec-bow-arts/qa-2026-12-21.html");
+    mount_list(&server, "/bow-arts-events/", list, 1).await;
+    let walk = "/event/pictures-and-the-past-a-royal-docks-photography-walk/";
+    let page = fixture("scrapers/tec-bow-arts/qa-2026-12-21-2.html");
+    mount_list(&server, walk, page, 1).await;
+    let forest = "/event/bow-skills-workshop-thamesmead-forest-bathing-in-lesnes-abbey-woods/";
+    let page = fixture("scrapers/tec-bow-arts/qa-2026-12-21-3.html");
+    mount_list(&server, forest, page, 1).await;
+    let other = r#"<div id="tribe-events-content" class="tribe-blocks-editor">
+        <div class="tribe_events"><p>About the event.</p></div></div>"#;
+    Mock::given(method("GET"))
+        .and(path_regex("^/event/"))
+        .respond_with(ResponseTemplate::new(200).set_body_string(other))
+        .with_priority(10)
+        .expect(11)
+        .mount(&server)
+        .await;
+    let (_, config) = seed_row("tec-bow-arts");
+    let ctx = ctx();
+    let raws = tec(&server, config).fetch(&ctx).await.expect("fetch");
+    assert_eq!(ctx.take_errors(), Vec::<String>::new());
+
+    let events = normalised("tec-bow-arts", &raws);
+    insta::assert_json_snapshot!("tec_bow_arts_qa_2026_12_21", events);
+    let event = |title: &str| {
+        events
+            .iter()
+            .map(|e| &e["event"])
+            .find(|e| e["title"].as_str().is_some_and(|t| t.contains(title)))
+            .unwrap_or_else(|| panic!("{title} listed"))
+    };
+    let walk = event("Pictures and the Past");
+    assert_eq!(walk["venue_name"], "Royal Albert Wharf");
+    assert_eq!(
+        walk["address"],
+        "Well Bean Café 1-2 Upper Dock Walk, London E16 2GU"
+    );
+    assert!(walk["lat"].is_null());
+    let forest = event("Forest Bathing in Lesnes Abbey Woods");
+    assert_eq!(forest["venue_name"], "Lakeside Centre");
+    assert_eq!(forest["address"], "Lakeside Centre, London, SE2 9AN");
+    assert_eq!(forest["starts_at"], "2027-03-06T11:00:00Z");
+    let online: Vec<&str> = events
+        .iter()
+        .filter(|e| e["event"].is_null())
+        .map(|e| e["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        online,
+        [
+            "/event/bow-skills-talk-online-money-matters-building-your-financial-toolkit-as-an-artist-with-opus-gold/",
+            "/event/bow-skills-workshop-thamesmead-money-matters-reframing-finances-and-managing-your-money-with-sally-moussawi/",
+        ]
+    );
 }
 
 /// Scraper check 2026-10-30 (#385): the list view gives the four-day

@@ -21,9 +21,11 @@
 //!   view without `Event` JSON-LD is an error too, unless it shows TEC's own
 //!   notice ("There are no upcoming events.") and no event rows: that is an
 //!   empty programme, `Ok(vec![])` (#482). An event whose JSON-LD
-//!   description is cut short ("…") has its page fetched (from `base_url`)
-//!   for the full description, read only for printed sessions; a page that
-//!   fails is reported and the event kept as listed. No images are fetched.
+//!   description is cut short ("…"), or every event of a row with
+//!   `read_event_pages`, has its page fetched (from `base_url`) for the full
+//!   description, read only for printed sessions and a meeting point; a
+//!   page that fails is reported and the event kept as listed. No images
+//!   are fetched.
 //! * Ids are the event URL's path (occurrences of a recurring event carry
 //!   their date in it), the one identifier both paths carry, so a venue
 //!   moving between the API and the fallback keeps its ids.
@@ -43,13 +45,17 @@
 //!   first day and the last after its last ("Wednesday 18th November
 //!   11-4pm" … "Saturday 21st November 1-4pm"), takes them as its sessions:
 //!   venues store a course as its first day (#385).
-//! * Venue: the event's TEC venue, else the row's `config.venue` (sites
-//!   that leave events without a venue), else unknown. Only London events
-//!   are kept: the row's own venue, coordinates inside Greater London, or,
-//!   without coordinates, an address mentioning London ("Bexley" is kept by
-//!   its coordinates). Online events (TEC's venue "Online", `is_virtual`
-//!   with no venue, JSON-LD `OnlineEventAttendanceMode`) and events hidden
-//!   from listings are skipped.
+//! * Venue: the event's TEC venue (on the list view, an event whose JSON-LD
+//!   lacks it takes the one its card's `location-<slug>` class shares with
+//!   other events, #578), else the row's `config.venue` (sites that leave
+//!   events without a venue), else unknown. An event page's "Meeting
+//!   Point:" with another postcode than the venue's replaces the venue's
+//!   address and coordinates (#578). Only London events are kept: the row's
+//!   own venue, coordinates inside Greater London, or, without coordinates,
+//!   an address mentioning London ("Bexley" is kept by its coordinates).
+//!   Online events (TEC's venue "Online", `is_virtual` with no venue,
+//!   JSON-LD `OnlineEventAttendanceMode`) and events hidden from listings
+//!   are skipped.
 //! * Category (API): the first TEC category slug in `category_map`;
 //!   otherwise a slug in `skip_categories` skips the event (so a workshop
 //!   also filed under music is kept where workshops are mapped, #580), then
@@ -87,6 +93,7 @@ use crate::normalise::{
     london_to_utc, map_category, month_number, parse_london_wall_clock, parse_price,
     price_from_amounts, words,
 };
+use crate::venues::postcode;
 
 /// `events.sources.platform` of TEC venues.
 pub const PLATFORM: &str = "tec";
@@ -130,6 +137,10 @@ pub struct TecConfig {
     /// Words or phrases whose presence in a title skips the event.
     #[serde(default)]
     pub skip_keywords: Vec<String>,
+    /// Read every listed event's page, not only those whose list excerpt is
+    /// cut, for venues that print a walk's meeting point there (#578).
+    #[serde(default)]
+    pub read_event_pages: bool,
 }
 
 fn default_api_path() -> Option<String> {
@@ -233,7 +244,7 @@ impl Tec {
         let mut out = Vec::new();
         collect(ctx, items, &mut out);
         for raw in &mut out {
-            if list_excerpt_is_cut(raw) {
+            if self.config.read_event_pages || list_excerpt_is_cut(raw) {
                 self.add_page_description(ctx, raw).await;
             }
         }
@@ -241,9 +252,9 @@ impl Tec {
     }
 
     /// Adds the event page's description to the payload, for the sessions
-    /// it prints. The page is fetched from `base_url`, like the API pages;
-    /// a failure, or a page without a description, is reported and the
-    /// event kept as the list view gives it.
+    /// and meeting point it prints. The page is fetched from `base_url`,
+    /// like the API pages; a failure, or a page without a description, is
+    /// reported and the event kept as the list view gives it.
     async fn add_page_description(&self, ctx: &FetchContext, raw: &mut RawEvent) {
         let page = match self.url(&raw.source_event_id) {
             Ok(url) => ctx.get_text(&url).await.map_err(SourceError::from),
@@ -262,10 +273,13 @@ impl Tec {
     }
 }
 
-/// The full description on a TEC event page.
+/// The full description on a TEC event page: the classic template's, or
+/// the block editor's event post (#578).
 fn page_description(html: &str) -> Option<String> {
-    let description =
-        Selector::parse(".tribe-events-single-event-description").expect("valid selector");
+    let description = Selector::parse(
+        ".tribe-events-single-event-description, .tribe-blocks-editor > .tribe_events",
+    )
+    .expect("valid selector");
     Html::parse_document(html)
         .select(&description)
         .next()
@@ -395,15 +409,64 @@ pub fn parse_api_page(
 }
 
 /// The `Event` JSON-LD nodes of a TEC list view fetched from `page_url`.
+/// TEC can leave an event's `location` out of the JSON-LD while its card
+/// still carries the venue's `location-<slug>` class (#578); such an event
+/// takes the `location` of the other events whose cards carry that class,
+/// when they all agree on it.
 pub fn parse_list_view(html: &str, page_url: &Url) -> Vec<Result<RawEvent, SourceError>> {
-    jsonld::extract_events(&Html::parse_document(html))
+    let doc = Html::parse_document(html);
+    let mut nodes = jsonld::extract_events(&doc);
+    let event_url = |node: &Value| {
+        node.get("url")
+            .and_then(Value::as_str)
+            .and_then(|u| page_url.join(u).ok())
+    };
+    let slugs = card_location_slugs(&doc, page_url);
+    let slug_of = |node: &Value| event_url(node).and_then(|u| slugs.get(u.path()));
+    let has_location = |node: &Value| node.get("location").is_some_and(|l| !l.is_null());
+    let mut by_slug: BTreeMap<&str, Option<Value>> = BTreeMap::new();
+    for node in nodes.iter().filter(|n| has_location(n)) {
+        if let Some(slug) = slug_of(node) {
+            let location = &node["location"];
+            by_slug
+                .entry(slug)
+                .and_modify(|l| {
+                    if l.as_ref() != Some(location) {
+                        *l = None;
+                    }
+                })
+                .or_insert_with(|| Some(location.clone()));
+        }
+    }
+    let fills: Vec<(usize, Value)> = nodes
+        .iter()
+        .enumerate()
+        .filter(|(_, node)| !has_location(node))
+        .filter_map(|(i, node)| Some((i, by_slug.get(slug_of(node)?.as_str())?.clone()?)))
+        .collect();
+    for (i, location) in fills {
+        nodes[i]["location"] = location;
+    }
+    nodes
         .into_iter()
-        .map(|node| {
-            let url = node
-                .get("url")
-                .and_then(Value::as_str)
-                .and_then(|u| page_url.join(u).ok());
-            raw_event(url, json!({"via": "jsonld", "event": node}))
+        .map(|node| raw_event(event_url(&node), json!({"via": "jsonld", "event": node})))
+        .collect()
+}
+
+/// The `location-<slug>` class of each list-view card, by event URL path.
+fn card_location_slugs(doc: &Html, page_url: &Url) -> BTreeMap<String, String> {
+    let card = Selector::parse(".tribe-events-calendar-list__event").expect("valid selector");
+    let link = Selector::parse(".tribe-events-calendar-list__event-title-link[href]")
+        .expect("valid selector");
+    doc.select(&card)
+        .filter_map(|card| {
+            let slug = card
+                .value()
+                .classes()
+                .find_map(|c| c.strip_prefix("location-"))?;
+            let href = card.select(&link).next()?.value().attr("href")?;
+            let url = page_url.join(href).ok()?;
+            Some((url.path().to_string(), slug.to_string()))
         })
         .collect()
 }
@@ -521,6 +584,9 @@ struct Parsed {
     tags: Vec<String>,
     /// Sessions printed in the description, replacing `times`.
     sessions: Option<Vec<Session>>,
+    /// Where the event starts when that is away from its venue, replacing
+    /// the venue's address.
+    meeting_point: Option<String>,
 }
 
 /// Normalise a TEC [`RawEvent`] payload (either path) for a venue.
@@ -556,6 +622,10 @@ pub fn normalise_payload(
     if venue.is_online() || !venue.in_london() {
         return Ok(None);
     }
+    let (address, lat, lng) = match p.meeting_point {
+        Some(address) => (Some(address), None, None),
+        None => (venue.address, venue.lat, venue.lng),
+    };
     let Some(category) = p.category.or(config.default_category) else {
         return Ok(None);
     };
@@ -565,9 +635,9 @@ pub fn normalise_payload(
         title: p.title,
         description: p.description,
         venue_name: Some(venue.name),
-        address: venue.address,
-        lat: venue.lat,
-        lng: venue.lng,
+        address,
+        lat,
+        lng,
         starts_at: p.times.starts_at,
         ends_at: p.times.ends_at,
         all_day: p.times.all_day,
@@ -674,6 +744,7 @@ fn parse_api_event(event: &Value, config: &TecConfig) -> Result<Option<Parsed>, 
     Ok(Some(Parsed {
         description: clean_description(description),
         sessions: description.and_then(|d| printed_sessions(d, &times)),
+        meeting_point: None,
         times,
         venue: venue.or_else(|| Venue::from_config(config)),
         price,
@@ -873,6 +944,8 @@ fn parse_jsonld_event(
     Ok(Some(Parsed {
         description,
         sessions: page_description.and_then(|d| printed_sessions(d, &times)),
+        meeting_point: page_description
+            .and_then(|d| meeting_point(d, venue.as_ref().and_then(|v| v.address.as_deref()))),
         times,
         venue,
         price: jsonld_price(node),
@@ -882,6 +955,26 @@ fn parse_jsonld_event(
         tags: Vec::new(),
         title,
     }))
+}
+
+/// The address a description gives as the "Meeting Point:" (#578), when
+/// its postcode is not the venue's: "Meeting Point: Well Bean Café 1-2
+/// Upper Dock Walk, London E16 2GU (What3Words: …)" for a walk listed at
+/// Royal Albert Wharf, E16 2QP. Name and street are not split: the line
+/// doesn't separate them.
+fn meeting_point(description: &str, venue_address: Option<&str>) -> Option<String> {
+    let line = description_lines(description)
+        .into_iter()
+        .find_map(|line| {
+            let (label, rest) = line.split_once(':')?;
+            label
+                .trim()
+                .eq_ignore_ascii_case("meeting point")
+                .then(|| rest.to_string())
+        })?;
+    let address = line.split(" (").next().unwrap_or_default().trim();
+    let on_site = Some(postcode(address)?) == venue_address.and_then(postcode);
+    (!on_site).then(|| address.to_string())
 }
 
 /// A JSON-LD node's description: an excerpt ending in "…" when the
@@ -1599,6 +1692,107 @@ mod tests {
             jsonld(json!({"eventAttendanceMode": "https://schema.org/OnlineEventAttendanceMode"}));
         assert_eq!(norm(&online, rules), None);
         assert_eq!(norm(&jsonld(json!({})), json!({})), None, "no category");
+    }
+
+    #[test]
+    fn a_meeting_point_elsewhere_replaces_the_venues_address() {
+        let walk = "<p>A walk.</p><p><strong>Meeting Point: </strong>Well Bean Café \
+                    1-2 Upper Dock Walk, London E16 2GU (What3Words: ///risk.arena.logic)</p>";
+        let page = |description: &str| {
+            let mut payload = jsonld(json!({}));
+            payload["page_description"] = json!(description);
+            norm(&payload, json!({"default_category": "workshop"})).unwrap()
+        };
+        let event = page(walk);
+        assert_eq!(event.venue_name.as_deref(), Some("The Rum Factory"));
+        assert_eq!(
+            event.address.as_deref(),
+            Some("Well Bean Café 1-2 Upper Dock Walk, London E16 2GU")
+        );
+        assert_eq!((event.lat, event.lng), (None, None));
+
+        let rum_factory = Some("49 Pennington Street, London, E1W 2BD");
+        let on_site = "<p>Meeting point: the front desk, 49 Pennington Street, E1W 2BD</p>";
+        assert_eq!(meeting_point(on_site, rum_factory), None);
+        let no_postcode = "<p>Meeting Point: outside Abbey Wood station</p>";
+        assert_eq!(meeting_point(no_postcode, rum_factory), None);
+        assert_eq!(
+            meeting_point("<p>Meet us at E16 2GU.</p>", rum_factory),
+            None
+        );
+    }
+
+    /// A list view with one card per `(url, location class)` and the
+    /// JSON-LD `nodes`.
+    fn list_html(cards: &[(&str, &str)], nodes: &[Value]) -> String {
+        let cards: String = cards
+            .iter()
+            .map(|(url, class)| {
+                format!(
+                    r#"<article class="tribe-events-calendar-list__event {class}">
+                    <a class="tribe-events-calendar-list__event-title-link" href="{url}">x</a>
+                    </article>"#
+                )
+            })
+            .collect();
+        format!(
+            r#"<html><body>{cards}<script type="application/ld+json">{}</script></body></html>"#,
+            Value::Array(nodes.to_vec())
+        )
+    }
+
+    #[test]
+    fn a_list_event_without_location_takes_its_cards_venue() {
+        let page = Url::parse("https://venue.example/events/").unwrap();
+        let node = |url: &str, location: Value| {
+            let mut node = jsonld(json!({"url": url, "location": location}))["event"].take();
+            if node["location"].is_null() {
+                node.as_object_mut().unwrap().remove("location");
+            }
+            node
+        };
+        let place = |name: &str| json!({"@type": "Place", "name": name});
+        let locations = |cards: &[(&str, &str)], nodes: &[Value]| -> Vec<Value> {
+            parse_list_view(&list_html(cards, nodes), &page)
+                .into_iter()
+                .map(|r| r.unwrap().payload["event"]["location"].clone())
+                .collect()
+        };
+        let cards = [
+            ("/event/a/", "location-lakeside"),
+            ("/event/b/", "location-lakeside"),
+            ("/event/c/", "location-rum"),
+        ];
+        let nodes = [
+            node("/event/a/", place("Lakeside Centre")),
+            node("/event/b/", Value::Null),
+            node("/event/c/", Value::Null),
+        ];
+        assert_eq!(
+            locations(&cards, &nodes),
+            [
+                place("Lakeside Centre"),
+                place("Lakeside Centre"),
+                Value::Null
+            ],
+            "no other event at the rum factory"
+        );
+
+        let cards = [
+            ("/event/a/", "location-thamesmead"),
+            ("/event/b/", "location-thamesmead"),
+            ("/event/c/", "location-thamesmead"),
+        ];
+        let nodes = [
+            node("/event/a/", place("Lakeside Centre")),
+            node("/event/b/", place("Abbey Wood")),
+            node("/event/c/", Value::Null),
+        ];
+        assert_eq!(
+            locations(&cards, &nodes)[2],
+            Value::Null,
+            "the area's events disagree"
+        );
     }
 
     #[test]

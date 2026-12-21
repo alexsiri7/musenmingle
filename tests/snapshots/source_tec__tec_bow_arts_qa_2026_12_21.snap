@@ -1,0 +1,289 @@
+---
+source: tests/source_tec.rs
+expression: events
+---
+[
+  {
+    "event": {
+      "address": "Lakeside Centre, London, SE2 9AN",
+      "all_day": true,
+      "category": "exhibition",
+      "dedupe_key": "open-to-ideas-programme|2026-10-10|lakeside",
+      "description": "Open To Ideas is a programme at the Lakeside Centre to help encourage ways to live a more fulfilled life: focusing on wellbeing and connection.",
+      "ends_at": "2027-01-30T00:00:00Z",
+      "image_url": "https://bowarts.org/wp-content/uploads/2026/10/Open-To-Ideas-Programme-Lakeside-Centre-1-1.png",
+      "lat": 51.5009687,
+      "lng": 0.1242316,
+      "price": {
+        "currency": "GBP",
+        "is_free": true,
+        "max": "0",
+        "min": "0"
+      },
+      "starts_at": "2026-10-09T23:00:00Z",
+      "tags": [],
+      "title": "Open to Ideas Programme",
+      "url": "https://bowarts.org/event/open-to-ideas-programme/",
+      "venue_name": "Lakeside Centre"
+    },
+    "id": "/event/open-to-ideas-programme/"
+  },
+  {
+    "event": {
+      "address": "181-183 Bow Road, London, E3 2SJ",
+      "all_day": false,
+      "category": "exhibition",
+      "dedupe_key": "nunnery-cafe-exhibition-julie-vermeille|2026-09-29|bow-road-nunnery",
+      "description": "For the current Nunnery Café exhibition, Bow Arts are proud to present a showcase of work by artist...",
+      "ends_at": "2027-01-10T15:00:00Z",
+      "image_url": "https://bowarts.org/wp-content/uploads/2026/09/Bienveillance-ink-Collage-on-Watercolour-paper-2026-scaled.jpg",
+      "lat": 51.528885,
+      "lng": -0.0178442,
+      "price": {
+        "currency": null,
+        "is_free": false,
+        "max": null,
+        "min": null
+      },
+      "starts_at": "2026-09-29T07:30:00Z",
+      "tags": [],
+      "title": "Nunnery Cafe exhibition | Julie Vermeille",
+      "url": "https://bowarts.org/event/nunnery-cafe-exhibition-julie-vermeille/",
+      "venue_name": "Bow Road & Nunnery Gallery"
+    },
+    "id": "/event/nunnery-cafe-exhibition-julie-vermeille/"
+  },
+  {
+    "event": null,
+    "id": "/event/bow-skills-talk-online-money-matters-building-your-financial-toolkit-as-an-artist-with-opus-gold/"
+  },
+  {
+    "event": {
+      "address": "Lakeside Centre, London, SE2 9AN",
+      "all_day": false,
+      "category": "workshop",
+      "dedupe_key": "open-to-ideas-workshop-talking-tables-part-ii|2027-01-09|lakeside",
+      "description": "Join documentary photographer and yoga teacher Amanda Eatwell for Part II of Talking Tables. A space to talk, be present and practice mindfulness.",
+      "ends_at": "2027-01-09T13:00:00Z",
+      "image_url": "https://bowarts.org/wp-content/uploads/2026/09/open-to-ideaes.jpeg",
+      "lat": 51.5009687,
+      "lng": 0.1242316,
+      "price": {
+        "currency": "GBP",
+        "is_free": true,
+        "max": "0",
+        "min": "0"
+      },
+      "starts_at": "2027-01-09T11:00:00Z",
+      "tags": [],
+      "title": "Open To Ideas Workshop: Talking Tables Part II",
+      "url": "https://bowarts.org/event/open-to-ideas-workshop-talking-tables-part-ii/",
+      "venue_name": "Lakeside Centre"
+    },
+    "id": "/event/open-to-ideas-workshop-talking-tables-part-ii/"
+  },
+  {
+    "event": {
+      "address": "49 Pennington Street, Wapping, London, E1W 2BD",
+      "all_day": false,
+      "category": "workshop",
+      "dedupe_key": "bow-families-at-rum-factory-kaleidoscopes-tissue-paper-art-special-relaunch|2027-01-16|rum-factory",
+      "description": "We\\'re delighted to be re-launching our regular Bow Families at The Rum Factory workshops this January. Join Bow Arts at The Rum Factory for regular drop-in, family friendly art workshops. Open to children of all ages and their families – all materials provided.",
+      "ends_at": "2027-01-16T11:30:00Z",
+      "image_url": "https://bowarts.org/wp-content/uploads/2026/03/047_HD_260328_2474_┬⌐-Hydar-Dewachi-scaled.jpg",
+      "lat": null,
+      "lng": null,
+      "price": {
+        "currency": "GBP",
+        "is_free": true,
+        "max": "0",
+        "min": "0"
+      },
+      "starts_at": "2027-01-16T09:30:00Z",
+      "tags": [],
+      "title": "Bow Families at The Rum Factory: Kaleidoscopes & tissue paper art – special relaunch!",
+      "url": "https://bowarts.org/event/bow-families-at-the-rum-factory-kaleidoscopes-tissue-paper-art/",
+      "venue_name": "The Rum Factory"
+    },
+    "id": "/event/bow-families-at-the-rum-factory-kaleidoscopes-tissue-paper-art/"
+  },
+  {
+    "event": {
+      "address": "181-183 Bow Road, London, E3 2SJ",
+      "all_day": false,
+      "category": "workshop",
+      "dedupe_key": "bow-skills-workshop-in-person-money-matters-reframing-finances-managing-your-money-with-sally-moussawi|2027-01-21|bow-road-nunnery",
+      "description": "A practical workshop grounded in solidarity economy principles for artists, organisers, small groups and/or non-finance folks who want to feel more confident working with money. We’ll explore practical tools and approaches to budgeting and financial planning, with space to share experiences, questions and skills. No experience necessary. Money wounds welcome!",
+      "ends_at": "2027-01-21T20:00:00Z",
+      "image_url": "https://bowarts.org/wp-content/uploads/2026/09/1d66fc48-7730-4825-aa04-643d3145be54.jpeg",
+      "lat": 51.528885,
+      "lng": -0.0178442,
+      "price": {
+        "currency": "GBP",
+        "is_free": false,
+        "max": "7",
+        "min": "5"
+      },
+      "starts_at": "2027-01-21T18:00:00Z",
+      "tags": [],
+      "title": "Bow Skills Workshop (in-person): money matters – reframing finances and managing your money with Sally Moussawi",
+      "url": "https://bowarts.org/event/bow-skills-workshop-money-matters-reframing-finances-and-managing-your-money-with-sally-moussawi/",
+      "venue_name": "Bow Road & Nunnery Gallery"
+    },
+    "id": "/event/bow-skills-workshop-money-matters-reframing-finances-and-managing-your-money-with-sally-moussawi/"
+  },
+  {
+    "event": {
+      "address": "Well Bean Café 1-2 Upper Dock Walk, London E16 2GU",
+      "all_day": false,
+      "category": "exhibition",
+      "dedupe_key": "pictures-past-royal-docks-photography-walk|2027-01-23|royal-albert-wharf",
+      "description": "A photography walk exploring the Royal Docks area, including historical accounts of locations, local landmarks and hidden gems. The walk will pass through the neighbourhoods of Gallions Reach, North Woolwich, Silvertown and end in Custom House.",
+      "ends_at": "2027-01-23T14:00:00Z",
+      "image_url": "https://bowarts.org/wp-content/uploads/2026/12/Picture1.png",
+      "lat": null,
+      "lng": null,
+      "price": {
+        "currency": "GBP",
+        "is_free": false,
+        "max": "15",
+        "min": "5"
+      },
+      "starts_at": "2027-01-23T11:00:00Z",
+      "tags": [],
+      "title": "Pictures and the Past: A Royal Docks Photography Walk",
+      "url": "https://bowarts.org/event/pictures-and-the-past-a-royal-docks-photography-walk/",
+      "venue_name": "Royal Albert Wharf"
+    },
+    "id": "/event/pictures-and-the-past-a-royal-docks-photography-walk/"
+  },
+  {
+    "event": null,
+    "id": "/event/bow-skills-workshop-thamesmead-money-matters-reframing-finances-and-managing-your-money-with-sally-moussawi/"
+  },
+  {
+    "event": {
+      "address": "Lakeside Centre, London, SE2 9AN",
+      "all_day": false,
+      "category": "workshop",
+      "dedupe_key": "open-to-ideas-workshop-finding-your-inner-artist-with-roni-parker|2027-01-30|lakeside",
+      "description": "Join Roni Parker for an expressive painting session and bring out your inner artist",
+      "ends_at": "2027-01-30T13:00:00Z",
+      "image_url": "https://bowarts.org/wp-content/uploads/2026/09/Find-Your-Inner-Artist-Roni-Parker-scaled.jpg",
+      "lat": 51.5009687,
+      "lng": 0.1242316,
+      "price": {
+        "currency": "GBP",
+        "is_free": true,
+        "max": "0",
+        "min": "0"
+      },
+      "starts_at": "2027-01-30T11:00:00Z",
+      "tags": [],
+      "title": "Open To Ideas Workshop: Finding Your Inner Artist with Roni Parker",
+      "url": "https://bowarts.org/event/open-to-ideas-workshop-finding-your-inner-artist-with-roni-parker/",
+      "venue_name": "Lakeside Centre"
+    },
+    "id": "/event/open-to-ideas-workshop-finding-your-inner-artist-with-roni-parker/"
+  },
+  {
+    "event": {
+      "address": "49 Pennington Street, Wapping, London, E1W 2BD",
+      "all_day": false,
+      "category": "workshop",
+      "dedupe_key": "bow-families-at-rum-factory-mobiles-tissue-paper-art|2027-02-13|rum-factory",
+      "description": "Join Bow Arts at The Rum Factory for regular drop-in, family friendly art workshops. Open to children of all ages and their families – all materials provided.",
+      "ends_at": "2027-02-13T11:30:00Z",
+      "image_url": "https://bowarts.org/wp-content/uploads/2026/03/047_HD_260328_2474_┬⌐-Hydar-Dewachi-scaled.jpg",
+      "lat": null,
+      "lng": null,
+      "price": {
+        "currency": "GBP",
+        "is_free": true,
+        "max": "0",
+        "min": "0"
+      },
+      "starts_at": "2027-02-13T09:30:00Z",
+      "tags": [],
+      "title": "Bow Families at The Rum Factory: Mobiles and tissue paper art",
+      "url": "https://bowarts.org/event/bow-families-at-the-rum-factory-mobiles-and-tissue-paper-art/",
+      "venue_name": "The Rum Factory"
+    },
+    "id": "/event/bow-families-at-the-rum-factory-mobiles-and-tissue-paper-art/"
+  },
+  {
+    "event": {
+      "address": "Lakeside Centre, London, SE2 9AN",
+      "all_day": false,
+      "category": "workshop",
+      "dedupe_key": "bow-skills-workshop-thamesmead-diy-residencies-with-cristiana-bottigella|2027-02-25|lakeside",
+      "description": "Join art producer Cristiana Bottigella for an interactive and reflective workshop, designed for artists who want to reclaim agency over their time, focus, and working conditions.",
+      "ends_at": "2027-02-25T20:00:00Z",
+      "image_url": "https://bowarts.org/wp-content/uploads/2026/06/Photo-credit-Cristiana-Bottigella-scaled.jpg",
+      "lat": 51.5009687,
+      "lng": 0.1242316,
+      "price": {
+        "currency": "GBP",
+        "is_free": false,
+        "max": "7",
+        "min": "5"
+      },
+      "starts_at": "2027-02-25T18:00:00Z",
+      "tags": [],
+      "title": "Bow Skills Workshop (Thamesmead): DIY residencies with Cristiana Bottigella",
+      "url": "https://bowarts.org/event/bow-skills-workshop-thamesmead-diy-residencies-with-cristiana-bottigella/",
+      "venue_name": "Lakeside Centre"
+    },
+    "id": "/event/bow-skills-workshop-thamesmead-diy-residencies-with-cristiana-bottigella/"
+  },
+  {
+    "event": {
+      "address": "Lakeside Centre, London, SE2 9AN",
+      "all_day": false,
+      "category": "workshop",
+      "dedupe_key": "bow-skills-workshop-thamesmead-forest-bathing-in-lesnes-abbey-woods|2027-03-06|lakeside",
+      "description": "Join artist, qualified Shinrin Yoku leader and certified meditation teacher Chris Brock for the second Open To Ideas workshop: an immersive forest bathing experience in Lesnes Abbey Woods.",
+      "ends_at": "2027-03-06T13:00:00Z",
+      "image_url": "https://bowarts.org/wp-content/uploads/2026/09/Forest-Bathing-Photo-Credit-Chris-Brock.jpeg",
+      "lat": 51.5009687,
+      "lng": 0.1242316,
+      "price": {
+        "currency": "GBP",
+        "is_free": false,
+        "max": "7",
+        "min": "5"
+      },
+      "starts_at": "2027-03-06T11:00:00Z",
+      "tags": [],
+      "title": "Bow Skills Workshop (Thamesmead): Forest Bathing in Lesnes Abbey Woods",
+      "url": "https://bowarts.org/event/bow-skills-workshop-thamesmead-forest-bathing-in-lesnes-abbey-woods/",
+      "venue_name": "Lakeside Centre"
+    },
+    "id": "/event/bow-skills-workshop-thamesmead-forest-bathing-in-lesnes-abbey-woods/"
+  },
+  {
+    "event": {
+      "address": "181-183 Bow Road, London, E3 2SJ",
+      "all_day": false,
+      "category": "exhibition",
+      "dedupe_key": "east-london-art-prize-shortlist-exhibition-2027|2027-03-12|bow-road-nunnery",
+      "description": "The Nunnery Gallery presents a journey through folklore and myth, ecology and extraction, examining colonial legacies, migration, diasporic perspectives and queer identities, before resting on family dynamics, belonging and the influence of algorithms on collective belief.",
+      "ends_at": "2027-05-30T15:00:00Z",
+      "image_url": "https://bowarts.org/wp-content/uploads/2026/12/Maurizio-Anzeri-Plasters-People.png",
+      "lat": 51.528885,
+      "lng": -0.0178442,
+      "price": {
+        "currency": "GBP",
+        "is_free": true,
+        "max": "0",
+        "min": "0"
+      },
+      "starts_at": "2027-03-12T10:00:00Z",
+      "tags": [],
+      "title": "East London Art Prize Shortlist Exhibition 2027",
+      "url": "https://bowarts.org/event/east-london-art-prize-shortlist-exhibition-2027/",
+      "venue_name": "Bow Road & Nunnery Gallery"
+    },
+    "id": "/event/east-london-art-prize-shortlist-exhibition-2027/"
+  }
+]
