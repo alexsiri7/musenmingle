@@ -551,7 +551,7 @@ async fn list_only_venues_never_call_the_api() {
 
 /// Scraper check 2026-12-21 (#578): the walk "Pictures and the Past" is
 /// listed at Royal Albert Wharf (E16 2QP) but its page gives a meeting
-/// point elsewhere (E16 2GU), and "Forest Bathing in Lesnes Abbey Woods"
+/// point elsewhere (E16 2GU), its venue then, and "Forest Bathing in Lesnes Abbey Woods"
 /// has no JSON-LD location while its card is filed at the Lakeside Centre
 /// like four other events. Bow Arts' pages use TEC's block editor.
 #[tokio::test]
@@ -590,7 +590,7 @@ async fn bow_arts_qa_2026_12_21() {
             .unwrap_or_else(|| panic!("{title} listed"))
     };
     let walk = event("Pictures and the Past");
-    assert_eq!(walk["venue_name"], "Royal Albert Wharf");
+    assert_eq!(walk["venue_name"], "Well Bean Café");
     assert_eq!(
         walk["address"],
         "Well Bean Café 1-2 Upper Dock Walk, London E16 2GU"

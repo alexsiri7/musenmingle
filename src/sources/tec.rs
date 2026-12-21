@@ -49,8 +49,8 @@
 //!   lacks it takes the one its card's `location-<slug>` class shares with
 //!   other events, #578), else the row's `config.venue` (sites that leave
 //!   events without a venue), else unknown. An event page's "Meeting
-//!   Point:" with another postcode than the venue's replaces the venue's
-//!   address and coordinates (#578). Only London events are kept: the row's
+//!   Point:" with another postcode than the venue's replaces the venue
+//!   (name and address, no coordinates) (#578). Only London events are kept: the row's
 //!   own venue, coordinates inside Greater London, or, without coordinates,
 //!   an address mentioning London ("Bexley" is kept by its coordinates).
 //!   Online events (TEC's venue "Online", `is_virtual` with no venue,
@@ -586,7 +586,7 @@ struct Parsed {
     sessions: Option<Vec<Session>>,
     /// Where the event starts when that is away from its venue, replacing
     /// the venue's address.
-    meeting_point: Option<String>,
+    meeting_point: Option<(String, String)>,
 }
 
 /// Normalise a TEC [`RawEvent`] payload (either path) for a venue.
@@ -622,9 +622,9 @@ pub fn normalise_payload(
     if venue.is_online() || !venue.in_london() {
         return Ok(None);
     }
-    let (address, lat, lng) = match p.meeting_point {
-        Some(address) => (Some(address), None, None),
-        None => (venue.address, venue.lat, venue.lng),
+    let (venue_name, address, lat, lng) = match p.meeting_point {
+        Some((name, address)) => (name, Some(address), None, None),
+        None => (venue.name, venue.address, venue.lat, venue.lng),
     };
     let Some(category) = p.category.or(config.default_category) else {
         return Ok(None);
@@ -634,7 +634,7 @@ pub fn normalise_payload(
         dedupe_key: String::new(),
         title: p.title,
         description: p.description,
-        venue_name: Some(venue.name),
+        venue_name: Some(venue_name),
         address,
         lat,
         lng,
@@ -957,12 +957,14 @@ fn parse_jsonld_event(
     }))
 }
 
-/// The address a description gives as the "Meeting Point:" (#578), when
-/// its postcode is not the venue's: "Meeting Point: Well Bean Café 1-2
-/// Upper Dock Walk, London E16 2GU (What3Words: …)" for a walk listed at
-/// Royal Albert Wharf, E16 2QP. Name and street are not split: the line
-/// doesn't separate them.
-fn meeting_point(description: &str, venue_address: Option<&str>) -> Option<String> {
+/// The place and address a description gives as the "Meeting Point:"
+/// (#578), when its postcode is not the venue's: "Meeting Point: Well Bean
+/// Café 1-2 Upper Dock Walk, London E16 2GU (What3Words: …)" for a walk
+/// listed at Royal Albert Wharf, E16 2QP. The place is the event's venue,
+/// as Foundling Museum's walks' are, so it never takes the listed venue's
+/// coordinates. The line doesn't separate name and street: the name is the
+/// first part's words before its house number, else the whole first part.
+fn meeting_point(description: &str, venue_address: Option<&str>) -> Option<(String, String)> {
     let line = description_lines(description)
         .into_iter()
         .find_map(|line| {
@@ -974,7 +976,20 @@ fn meeting_point(description: &str, venue_address: Option<&str>) -> Option<Strin
         })?;
     let address = line.split(" (").next().unwrap_or_default().trim();
     let on_site = Some(postcode(address)?) == venue_address.and_then(postcode);
-    (!on_site).then(|| address.to_string())
+    if on_site {
+        return None;
+    }
+    let first = address.split(',').next().unwrap_or_default().trim();
+    let name: Vec<&str> = first
+        .split_whitespace()
+        .take_while(|w| !w.starts_with(|c: char| c.is_ascii_digit()))
+        .collect();
+    let name = if name.is_empty() {
+        first.to_string()
+    } else {
+        name.join(" ")
+    };
+    Some((name, address.to_string()))
 }
 
 /// A JSON-LD node's description: an excerpt ending in "…" when the
@@ -1704,7 +1719,7 @@ mod tests {
             norm(&payload, json!({"default_category": "workshop"})).unwrap()
         };
         let event = page(walk);
-        assert_eq!(event.venue_name.as_deref(), Some("The Rum Factory"));
+        assert_eq!(event.venue_name.as_deref(), Some("Well Bean Café"));
         assert_eq!(
             event.address.as_deref(),
             Some("Well Bean Café 1-2 Upper Dock Walk, London E16 2GU")
@@ -1719,6 +1734,14 @@ mod tests {
         assert_eq!(
             meeting_point("<p>Meet us at E16 2GU.</p>", rum_factory),
             None
+        );
+        let numbered = "<p>Meeting point: 1-2 Upper Dock Walk, London E16 2GU</p>";
+        assert_eq!(
+            meeting_point(numbered, rum_factory),
+            Some((
+                "1-2 Upper Dock Walk".to_string(),
+                "1-2 Upper Dock Walk, London E16 2GU".to_string()
+            ))
         );
     }
 

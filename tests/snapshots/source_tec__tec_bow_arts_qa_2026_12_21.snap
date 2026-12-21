@@ -137,7 +137,7 @@ expression: events
       "address": "Well Bean Café 1-2 Upper Dock Walk, London E16 2GU",
       "all_day": false,
       "category": "exhibition",
-      "dedupe_key": "pictures-past-royal-docks-photography-walk|2027-01-23|royal-albert-wharf",
+      "dedupe_key": "pictures-past-royal-docks-photography-walk|2027-01-23|well-bean-cafe",
       "description": "A photography walk exploring the Royal Docks area, including historical accounts of locations, local landmarks and hidden gems. The walk will pass through the neighbourhoods of Gallions Reach, North Woolwich, Silvertown and end in Custom House.",
       "ends_at": "2027-01-23T14:00:00Z",
       "image_url": "https://bowarts.org/wp-content/uploads/2026/12/Picture1.png",
@@ -153,7 +153,7 @@ expression: events
       "tags": [],
       "title": "Pictures and the Past: A Royal Docks Photography Walk",
       "url": "https://bowarts.org/event/pictures-and-the-past-a-royal-docks-photography-walk/",
-      "venue_name": "Royal Albert Wharf"
+      "venue_name": "Well Bean Café"
     },
     "id": "/event/pictures-and-the-past-a-royal-docks-photography-walk/"
   },
