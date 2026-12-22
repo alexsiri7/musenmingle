@@ -187,6 +187,7 @@ not code: `events.sources.platform` names the shared implementation
    | `skip_categories` | `[]` | TEC category slugs to skip (films, music, tours, …) |
    | `default_category` | none | category when neither the map nor keywords (title, or for the list view also the description) match |
    | `skip_keywords` | `[]` | title words or phrases whose events are skipped (e.g. yoga) |
+   | `read_event_pages` | `false` | read every event's page (not only those whose list excerpt is cut), for a "Meeting Point:" away from the venue |
 
    An unknown field or category makes the row a recorded skip
    (`invalid config`), not a crash.
