@@ -50,8 +50,9 @@
 //!   its coordinates). Online events (TEC's venue "Online", `is_virtual`
 //!   with no venue, JSON-LD `OnlineEventAttendanceMode`) and events hidden
 //!   from listings are skipped.
-//! * Category (API): a TEC category slug in `skip_categories` skips the
-//!   event; otherwise the first slug in `category_map`, then
+//! * Category (API): the first TEC category slug in `category_map`;
+//!   otherwise a slug in `skip_categories` skips the event (so a workshop
+//!   also filed under music is kept where workshops are mapped, #580), then
 //!   `map_category` over the category names and title, then
 //!   `default_category`; with none of those the event is skipped. The
 //!   JSON-LD carries no categories: title, then description, then
@@ -115,10 +116,12 @@ pub struct TecConfig {
     /// (`sources::own_venues`). Never read from its pages.
     #[serde(default)]
     pub own_venues: Vec<String>,
-    /// TEC category slug → category, checked before keyword matching.
+    /// TEC category slug → category, checked before `skip_categories` and
+    /// keyword matching.
     #[serde(default)]
     pub category_map: BTreeMap<String, Category>,
-    /// TEC category slugs whose events are out of scope.
+    /// TEC category slugs whose events are out of scope, unless another of
+    /// their slugs is in `category_map`.
     #[serde(default)]
     pub skip_categories: Vec<String>,
     /// For venues whose uncategorised events are all one kind.
@@ -609,23 +612,24 @@ fn parse_api_event(event: &Value, config: &TecConfig) -> Result<Option<Parsed>, 
             ))
         })
         .collect();
-    if categories
+    let mapped = categories
         .iter()
-        .any(|(slug, _)| config.skip_categories.contains(slug))
+        .find_map(|(slug, _)| config.category_map.get(slug).copied());
+    if mapped.is_none()
+        && categories
+            .iter()
+            .any(|(slug, _)| config.skip_categories.contains(slug))
     {
         return Ok(None);
     }
-    let category = categories
-        .iter()
-        .find_map(|(slug, _)| config.category_map.get(slug).copied())
-        .or_else(|| {
-            let hints: Vec<&str> = categories
-                .iter()
-                .map(|(_, name)| name.as_str())
-                .chain([title.as_str()])
-                .collect();
-            map_category(&hints)
-        });
+    let category = mapped.or_else(|| {
+        let hints: Vec<&str> = categories
+            .iter()
+            .map(|(_, name)| name.as_str())
+            .chain([title.as_str()])
+            .collect();
+        map_category(&hints)
+    });
 
     let date_field = |k: &str| {
         event
@@ -1340,7 +1344,7 @@ mod tests {
     }
 
     #[test]
-    fn categories_skip_then_map_then_keywords_then_default() {
+    fn categories_map_then_skip_then_keywords_then_default() {
         let cats = |slugs: &[(&str, &str)]| {
             json!({"title": "Afternoon",
                    "categories": slugs.iter().map(|(s, n)| json!({"slug": s, "name": n})).collect::<Vec<_>>()})
@@ -1354,7 +1358,14 @@ mod tests {
         );
         assert_eq!(
             cat(
-                cats(&[("exhibitions", "Exhibitions"), ("music", "Music")]),
+                cats(&[("music", "Music"), ("exhibitions", "Exhibitions")]),
+                rules.clone()
+            ),
+            Some(Category::Exhibition)
+        );
+        assert_eq!(
+            cat(
+                cats(&[("classes", "Classes &amp; Workshops"), ("music", "Music")]),
                 rules.clone()
             ),
             None

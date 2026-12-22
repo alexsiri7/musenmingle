@@ -1,0 +1,215 @@
+---
+source: tests/source_tec.rs
+expression: events
+---
+[
+  {
+    "event": {
+      "address": "42-44 Brooksby's Walk, London, E9 6DF",
+      "all_day": false,
+      "category": "workshop",
+      "dedupe_key": "honky-tonk-choir-winter-warmer|2027-01-09|chats-palace-arts",
+      "description": "Join us for the first ever Honky Tonk Winter Warmer on 9th January. 10am to 6:30pm A day for singers and instrumentalists to learn how to put a country song together, in a supportive but focused environment. Come ready to play, sing, and connect. Pre-booking essential Gwennie will lead country songs with harmonies, arrangements and phrasing Vera (guitar) and Craig (fiddle) will concentrate on arranging, chords, intros, outros, solos with instruments. Learn repertoire and go deeper on style Build your skills, your network, and your community and from 8pm…. As a final bonus there will be evening entertainment (included in the day price) with an option for other people to join us from 8pm. We will learn the 2-step, how to waltz and shake it all up with a Squaredance and possibly more songs",
+      "ends_at": "2027-01-09T23:00:00Z",
+      "image_url": "https://chatspalace.com/wp-content/uploads/2026/10/HonkyTonkWinterWarmerHiRes-scaled.jpg",
+      "lat": 51.550211,
+      "lng": -0.042876,
+      "price": {
+        "currency": "GBP",
+        "is_free": false,
+        "max": "100",
+        "min": "15"
+      },
+      "starts_at": "2027-01-09T09:30:00Z",
+      "tags": [
+        "classes & workshops",
+        "culture",
+        "highlights",
+        "music",
+        "performance & music"
+      ],
+      "title": "HONKY TONK CHOIR WINTER WARMER",
+      "url": "https://chatspalace.com/events/honky-tonk-choir-winter-warmer/",
+      "venue_name": "Chats Palace Arts Centre"
+    },
+    "id": "/events/honky-tonk-choir-winter-warmer/"
+  },
+  {
+    "event": null,
+    "id": "/events/false-eyelashes-a-dolly-parton-jukebox-musical/"
+  },
+  {
+    "event": null,
+    "id": "/events/cabaret-roulette-maximalism/"
+  },
+  {
+    "event": {
+      "address": "42-44 Brooksby's Walk, London, E9 6DF",
+      "all_day": false,
+      "category": "workshop",
+      "dedupe_key": "free-university-x-chats-palace-palestine-series|2027-02-01|chats-palace-arts",
+      "description": "Join the Free University for its first course on Palestine in partnership with Chats Palace. Amidst global solidarity with the Palestinian struggle, this course gives a deeper introduction of Palestinian history and geography through four weeks / themes. The first theme focuses on colonialism and addresses the history and meaning of the Zionist colonization of Palestine. The second looks at Palestine and space to explain the colonial fragmentation and division of Palestinian geography between the West Bank, Gaza, the 1948 territories, and the refugee camps. The third theme focuses on how the dynamics of colonisation and patriarchy affect gender hierarchies and the Palestinian home as a key site of the reproduction of life. The fourth and last theme addresses the psychology of colonization and resistance, paying close attention to psychic processes and effects of both. The course, overall, studies the violence of colonization, on the one hand, as it faces Palestinian resistance, on the other. The course is designed for a general audience and you do not need to have any background or prior knowledge of the topic to join! Doors and the bar will open at 6 pm for each session, with talks / activities commencing at 6:30 pm and time for informal discussion or socialising after till 9 pm. Week 1: Monday | February 1st, 2027 | The Library Bar Palestine and Colonisation with Dr Sara Salem Dr Sara Salem is an associate professor of sociology at the London School of Economics Week 2: Monday | February 8th, 2027 | The Library Bar Palestine and Space with Dr Hashem Abushama Dr Hashem Abushama is an associate professor of geography at the University of Oxford Week 3: Monday | February 15th, 2027 | The Library Bar Palestinian Homes with Dr Mai Taha Dr Mai Taha is an assistant professor of sociology at the London School of Economics Week 4: Monday | February 22nd, 2027 | The Library Bar Palestine and Liberation Psychology with Dr Rami Rmeileh Dr Rami Rmeileh is a critical psychologist, researcher, and the lead pedagogue at Makan, a Palestinian-led organisation dedicated to political education. Please register on the Eventbrite page for all of the sessions you would like to attend to give us a better idea of numbers! For any further questions, please reach out to Rebecca at producer@chatspalace.com.",
+      "ends_at": "2027-02-01T21:00:00Z",
+      "image_url": "https://chatspalace.com/wp-content/uploads/2026/12/Screenshot-2026-12-01-162652_edited.png",
+      "lat": 51.550211,
+      "lng": -0.042876,
+      "price": {
+        "currency": null,
+        "is_free": true,
+        "max": "0",
+        "min": "0"
+      },
+      "starts_at": "2027-02-01T18:00:00Z",
+      "tags": [
+        "classes & workshops",
+        "culture",
+        "talks"
+      ],
+      "title": "The Free University x Chats Palace: Palestine Series",
+      "url": "https://chatspalace.com/events/the-free-university-x-chats-palace-palestine-series/2027-02-01/",
+      "venue_name": "Chats Palace Arts Centre"
+    },
+    "id": "/events/the-free-university-x-chats-palace-palestine-series/2027-02-01/"
+  },
+  {
+    "event": null,
+    "id": "/events/hackney-folk-club-presents-muco/"
+  },
+  {
+    "event": {
+      "address": "42-44 Brooksby's Walk, London, E9 6DF",
+      "all_day": false,
+      "category": "workshop",
+      "dedupe_key": "free-university-x-chats-palace-palestine-series|2027-02-08|chats-palace-arts",
+      "description": "Join the Free University for its first course on Palestine in partnership with Chats Palace. Amidst global solidarity with the Palestinian struggle, this course gives a deeper introduction of Palestinian history and geography through four weeks / themes. The first theme focuses on colonialism and addresses the history and meaning of the Zionist colonization of Palestine. The second looks at Palestine and space to explain the colonial fragmentation and division of Palestinian geography between the West Bank, Gaza, the 1948 territories, and the refugee camps. The third theme focuses on how the dynamics of colonisation and patriarchy affect gender hierarchies and the Palestinian home as a key site of the reproduction of life. The fourth and last theme addresses the psychology of colonization and resistance, paying close attention to psychic processes and effects of both. The course, overall, studies the violence of colonization, on the one hand, as it faces Palestinian resistance, on the other. The course is designed for a general audience and you do not need to have any background or prior knowledge of the topic to join! Doors and the bar will open at 6 pm for each session, with talks / activities commencing at 6:30 pm and time for informal discussion or socialising after till 9 pm. Week 1: Monday | February 1st, 2027 | The Library Bar Palestine and Colonisation with Dr Sara Salem Dr Sara Salem is an associate professor of sociology at the London School of Economics Week 2: Monday | February 8th, 2027 | The Library Bar Palestine and Space with Dr Hashem Abushama Dr Hashem Abushama is an associate professor of geography at the University of Oxford Week 3: Monday | February 15th, 2027 | The Library Bar Palestinian Homes with Dr Mai Taha Dr Mai Taha is an assistant professor of sociology at the London School of Economics Week 4: Monday | February 22nd, 2027 | The Library Bar Palestine and Liberation Psychology with Dr Rami Rmeileh Dr Rami Rmeileh is a critical psychologist, researcher, and the lead pedagogue at Makan, a Palestinian-led organisation dedicated to political education. Please register on the Eventbrite page for all of the sessions you would like to attend to give us a better idea of numbers! For any further questions, please reach out to Rebecca at producer@chatspalace.com.",
+      "ends_at": "2027-02-08T21:00:00Z",
+      "image_url": "https://chatspalace.com/wp-content/uploads/2026/12/Screenshot-2026-12-01-162652_edited.png",
+      "lat": 51.550211,
+      "lng": -0.042876,
+      "price": {
+        "currency": null,
+        "is_free": true,
+        "max": "0",
+        "min": "0"
+      },
+      "starts_at": "2027-02-08T18:00:00Z",
+      "tags": [
+        "classes & workshops",
+        "culture",
+        "talks"
+      ],
+      "title": "The Free University x Chats Palace: Palestine Series",
+      "url": "https://chatspalace.com/events/the-free-university-x-chats-palace-palestine-series/2027-02-08/",
+      "venue_name": "Chats Palace Arts Centre"
+    },
+    "id": "/events/the-free-university-x-chats-palace-palestine-series/2027-02-08/"
+  },
+  {
+    "event": null,
+    "id": "/events/beans-on-toast-2/"
+  },
+  {
+    "event": null,
+    "id": "/events/beans-on-toast/"
+  },
+  {
+    "event": {
+      "address": "42-44 Brooksby's Walk, London, E9 6DF",
+      "all_day": false,
+      "category": "workshop",
+      "dedupe_key": "free-university-x-chats-palace-palestine-series|2027-02-15|chats-palace-arts",
+      "description": "Join the Free University for its first course on Palestine in partnership with Chats Palace. Amidst global solidarity with the Palestinian struggle, this course gives a deeper introduction of Palestinian history and geography through four weeks / themes. The first theme focuses on colonialism and addresses the history and meaning of the Zionist colonization of Palestine. The second looks at Palestine and space to explain the colonial fragmentation and division of Palestinian geography between the West Bank, Gaza, the 1948 territories, and the refugee camps. The third theme focuses on how the dynamics of colonisation and patriarchy affect gender hierarchies and the Palestinian home as a key site of the reproduction of life. The fourth and last theme addresses the psychology of colonization and resistance, paying close attention to psychic processes and effects of both. The course, overall, studies the violence of colonization, on the one hand, as it faces Palestinian resistance, on the other. The course is designed for a general audience and you do not need to have any background or prior knowledge of the topic to join! Doors and the bar will open at 6 pm for each session, with talks / activities commencing at 6:30 pm and time for informal discussion or socialising after till 9 pm. Week 1: Monday | February 1st, 2027 | The Library Bar Palestine and Colonisation with Dr Sara Salem Dr Sara Salem is an associate professor of sociology at the London School of Economics Week 2: Monday | February 8th, 2027 | The Library Bar Palestine and Space with Dr Hashem Abushama Dr Hashem Abushama is an associate professor of geography at the University of Oxford Week 3: Monday | February 15th, 2027 | The Library Bar Palestinian Homes with Dr Mai Taha Dr Mai Taha is an assistant professor of sociology at the London School of Economics Week 4: Monday | February 22nd, 2027 | The Library Bar Palestine and Liberation Psychology with Dr Rami Rmeileh Dr Rami Rmeileh is a critical psychologist, researcher, and the lead pedagogue at Makan, a Palestinian-led organisation dedicated to political education. Please register on the Eventbrite page for all of the sessions you would like to attend to give us a better idea of numbers! For any further questions, please reach out to Rebecca at producer@chatspalace.com.",
+      "ends_at": "2027-02-15T21:00:00Z",
+      "image_url": "https://chatspalace.com/wp-content/uploads/2026/12/Screenshot-2026-12-01-162652_edited.png",
+      "lat": 51.550211,
+      "lng": -0.042876,
+      "price": {
+        "currency": null,
+        "is_free": true,
+        "max": "0",
+        "min": "0"
+      },
+      "starts_at": "2027-02-15T18:00:00Z",
+      "tags": [
+        "classes & workshops",
+        "culture",
+        "talks"
+      ],
+      "title": "The Free University x Chats Palace: Palestine Series",
+      "url": "https://chatspalace.com/events/the-free-university-x-chats-palace-palestine-series/2027-02-15/",
+      "venue_name": "Chats Palace Arts Centre"
+    },
+    "id": "/events/the-free-university-x-chats-palace-palestine-series/2027-02-15/"
+  },
+  {
+    "event": {
+      "address": "42-44 Brooksby's Walk, London, E9 6DF",
+      "all_day": false,
+      "category": "workshop",
+      "dedupe_key": "free-university-x-chats-palace-palestine-series|2027-02-22|chats-palace-arts",
+      "description": "Join the Free University for its first course on Palestine in partnership with Chats Palace. Amidst global solidarity with the Palestinian struggle, this course gives a deeper introduction of Palestinian history and geography through four weeks / themes. The first theme focuses on colonialism and addresses the history and meaning of the Zionist colonization of Palestine. The second looks at Palestine and space to explain the colonial fragmentation and division of Palestinian geography between the West Bank, Gaza, the 1948 territories, and the refugee camps. The third theme focuses on how the dynamics of colonisation and patriarchy affect gender hierarchies and the Palestinian home as a key site of the reproduction of life. The fourth and last theme addresses the psychology of colonization and resistance, paying close attention to psychic processes and effects of both. The course, overall, studies the violence of colonization, on the one hand, as it faces Palestinian resistance, on the other. The course is designed for a general audience and you do not need to have any background or prior knowledge of the topic to join! Doors and the bar will open at 6 pm for each session, with talks / activities commencing at 6:30 pm and time for informal discussion or socialising after till 9 pm. Week 1: Monday | February 1st, 2027 | The Library Bar Palestine and Colonisation with Dr Sara Salem Dr Sara Salem is an associate professor of sociology at the London School of Economics Week 2: Monday | February 8th, 2027 | The Library Bar Palestine and Space with Dr Hashem Abushama Dr Hashem Abushama is an associate professor of geography at the University of Oxford Week 3: Monday | February 15th, 2027 | The Library Bar Palestinian Homes with Dr Mai Taha Dr Mai Taha is an assistant professor of sociology at the London School of Economics Week 4: Monday | February 22nd, 2027 | The Library Bar Palestine and Liberation Psychology with Dr Rami Rmeileh Dr Rami Rmeileh is a critical psychologist, researcher, and the lead pedagogue at Makan, a Palestinian-led organisation dedicated to political education. Please register on the Eventbrite page for all of the sessions you would like to attend to give us a better idea of numbers! For any further questions, please reach out to Rebecca at producer@chatspalace.com.",
+      "ends_at": "2027-02-22T21:00:00Z",
+      "image_url": "https://chatspalace.com/wp-content/uploads/2026/12/Screenshot-2026-12-01-162652_edited.png",
+      "lat": 51.550211,
+      "lng": -0.042876,
+      "price": {
+        "currency": null,
+        "is_free": true,
+        "max": "0",
+        "min": "0"
+      },
+      "starts_at": "2027-02-22T18:00:00Z",
+      "tags": [
+        "classes & workshops",
+        "culture",
+        "talks"
+      ],
+      "title": "The Free University x Chats Palace: Palestine Series",
+      "url": "https://chatspalace.com/events/the-free-university-x-chats-palace-palestine-series/2027-02-22/",
+      "venue_name": "Chats Palace Arts Centre"
+    },
+    "id": "/events/the-free-university-x-chats-palace-palestine-series/2027-02-22/"
+  },
+  {
+    "event": null,
+    "id": "/events/the-feministas-celebrate-international-womens-day-featuring-carol-grimes/"
+  },
+  {
+    "event": null,
+    "id": "/events/hackney-folk-club-kris-drever-cahalen-morrison/"
+  },
+  {
+    "event": {
+      "address": "42-44 Brooksby's Walk, London, E9 6DF",
+      "all_day": false,
+      "category": "workshop",
+      "dedupe_key": "queer-recipes-archive-community-workshop|2027-03-18|chats-palace-arts",
+      "description": "Queer Recipes Archive is an interactive workshop-performance that explores who defines the “traditional” version of a dish, and whose experiences its recipe leaves out. As a reimagined version is performed and prepared live, we trace how its ingredients and techniques have changed and acquired meaning through migration, labour, gender and power. To queer a recipe is to question the instructions inherited from it, letting our own bodies and appetites change what the dish can become. Participants will get to create a double-layered zine in response to what they have experienced, rewriting the recipe through their own memories and desires, contributing to a growing archive of stories told through food. All materials will be provided, and everyone will be able to take their zines home. Open to adults aged 18 and over, especially queer and trans folks, and to anyone interested in the social and cultural dimensions of food and its possibilities for sensory storytelling. No cooking or writing experience is needed! Free to attend, but registration via DICE is essential. About the Artist-Facilitators: Jo Pereira da Costa is a sensory artist and performance maker who uses food and scent as dramaturgical tools to explore embodied knowledge and social histories. They founded Aftertaste, a creative studio producing edible theatre through dinner-performances, where stories are watched and tasted, and the physiological effects of eating on diners become part of the storytelling. Rachel is an Anthropology of Food student at SOAS, and is interested in the politics of appetite, deliciousness as resistance, and how gender and class play into cookery. She is an intern at Petit Propos Culinaires journal, representing their publisher, Equinox, at this year’s Oxford Food Symposium, and is currently researching mustard and olive oil production for the Food Museum.",
+      "ends_at": "2027-03-18T15:00:00Z",
+      "image_url": "https://chatspalace.com/wp-content/uploads/2026/10/QueerRecipesArchive_CP-scaled.png",
+      "lat": 51.550211,
+      "lng": -0.042876,
+      "price": {
+        "currency": null,
+        "is_free": true,
+        "max": "0",
+        "min": "0"
+      },
+      "starts_at": "2027-03-18T13:00:00Z",
+      "tags": [
+        "classes & workshops",
+        "culture",
+        "highlights",
+        "talks"
+      ],
+      "title": "Queer Recipes Archive (Community Workshop)",
+      "url": "https://chatspalace.com/events/queer-recipes-archive-free-workshop/",
+      "venue_name": "Chats Palace Arts Centre"
+    },
+    "id": "/events/queer-recipes-archive-free-workshop/"
+  },
+  {
+    "event": null,
+    "id": "/events/june-mcdoom/"
+  }
+]
