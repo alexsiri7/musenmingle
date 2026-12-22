@@ -183,7 +183,7 @@ not code: `events.sources.platform` names the shared implementation
    | `list_path` | none | list view to read when the API is off |
    | `venue` | none | `{"name", "address"}` for events without a venue; also marks them as in London |
    | `own_venues` | `[]` | other names of the venues it runs (besides `venue` and `display_name`), where its listings lead merges |
-   | `category_map` | `{}` | TEC category slug → category, checked first |
+   | `category_map` | `{}` | TEC category slug → category, checked first: a mapped event is kept even if it also has a skipped slug |
    | `skip_categories` | `[]` | TEC category slugs to skip (films, music, tours, …) |
    | `default_category` | none | category when neither the map nor keywords (title, or for the list view also the description) match |
    | `skip_keywords` | `[]` | title words or phrases whose events are skipped (e.g. yoga) |

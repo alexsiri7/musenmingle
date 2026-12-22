@@ -25,6 +25,7 @@ const CONFIG_UPDATES: &[&str] = &[
     "migrations/20261002000001_tec_bow_arts_categories.sql",
     "migrations/20261003000001_tec_slbi_categories.sql",
     "migrations/20261216100001_tec_own_venues.sql",
+    "migrations/20261222000001_tec_chats_palace_workshops.sql",
 ];
 const API_PATH: &str = "/wp-json/tribe/events/v1/events";
 
@@ -141,6 +142,25 @@ fn chats_palace_normalised() {
         "tec_chats_palace_normalised",
         normalised("tec-chats-palace", &raws)
     );
+}
+
+/// #580: a day workshop the venue also files under music was dropped with
+/// its gigs.
+#[test]
+fn chats_palace_qa_2026_12_22_normalised() {
+    let raws = api_fixture("scrapers/tec-chats-palace/qa-2026-12-22.json");
+    let events = normalised("tec-chats-palace", &raws);
+    let event = |id: &str| {
+        &events
+            .iter()
+            .find(|e| e["id"] == id)
+            .unwrap_or_else(|| panic!("{id} listed"))["event"]
+    };
+    let choir = event("/events/honky-tonk-choir-winter-warmer/");
+    assert_eq!(choir["title"], "HONKY TONK CHOIR WINTER WARMER");
+    assert_eq!(choir["category"], "workshop");
+    assert!(event("/events/june-mcdoom/").is_null());
+    insta::assert_json_snapshot!("tec_chats_palace_qa_2026_12_22_normalised", events);
 }
 
 #[test]
