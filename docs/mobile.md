@@ -59,7 +59,7 @@ rest by hand.
 
 ## Building
 
-Needs Node 22+, JDK 21 and the Android SDK (`ANDROID_HOME`):
+Needs Node 22.12+, JDK 21 and the Android SDK (`ANDROID_HOME`):
 
 ```bash
 cd mobile
@@ -67,6 +67,12 @@ npm ci
 npx cap sync android
 cd android && ./gradlew assembleDebug    # app/build/outputs/apk/debug/
 ```
+
+`overrides` in `mobile/package.json` forces `plist` 5, because every
+Capacitor CLI release so far asks for `plist` 3, which has a high-severity
+advisory (GHSA-rwwr-mcmf-whxp). `plist` 5 is an ES module that the CLI loads
+with `require`, hence Node 22.12 or later. Drop the override once
+`@capacitor/cli`, `native-run` and `simple-plist` ask for a fixed `plist`.
 
 The iPhone app needs a Mac with Xcode 26+:
 
