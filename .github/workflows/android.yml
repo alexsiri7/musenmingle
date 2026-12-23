@@ -2,7 +2,8 @@ name: Android
 
 # Builds the Android app (mobile/, docs/mobile.md) as a release AAB. Pull
 # requests always build unsigned and never see secrets; main and manual runs
-# must sign it with the upload key from Doppler.
+# must sign it with the upload key from Doppler. Builds of main also go to
+# Google Play's internal testing track, once a Play credential is set.
 on:
   pull_request:
     paths: ["mobile/**", ".github/workflows/android.yml"]
@@ -13,7 +14,8 @@ on:
 
 concurrency:
   group: android-${{ github.ref }}
-  cancel-in-progress: true
+  # Every main build goes to Play, so a newer push doesn't cancel one.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -74,3 +76,16 @@ jobs:
           name: musenmingle-android-${{ github.run_number }}
           path: mobile/android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
+      # After the artifact is stored, so the AAB is at hand if Play refuses it.
+      - name: Upload to Google Play (internal testing)
+        if: github.ref == 'refs/heads/main' && env.PLAY_JSON != ''
+        env:
+          # From Doppler (injected above), else the repository secret.
+          PLAY_JSON: ${{ env.PLAY_SERVICE_ACCOUNT_JSON || secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        with:
+          serviceAccountJsonPlainText: ${{ env.PLAY_JSON }}
+          packageName: net.interstellarai.musenmingle
+          releaseFiles: mobile/android/app/build/outputs/bundle/release/app-release.aab
+          tracks: internal
+          status: completed

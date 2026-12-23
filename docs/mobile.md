@@ -112,6 +112,38 @@ upload key in Google Play (Play App Signing):
 keytool -genkeypair -keystore upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000
 ```
 
+#### Google Play internal testing
+
+Every build of `main` is also released to Google Play's internal testing
+track, where the testers chosen in Play Console can install it. This needs
+`PLAY_SERVICE_ACCOUNT_JSON`, the JSON key of a Google Cloud service account,
+either in the same Doppler config or as a repository secret (Doppler wins if
+both are set). Without it the upload step is skipped and the job stays green.
+Pull requests never see it, and manual runs from other branches don't upload.
+
+To make the credential: enable the Google Play Android Developer API in a
+Google Cloud project, create a service account there with a JSON key, then
+invite its email address in Play Console (Users and permissions) with
+permission to release this app to testing tracks.
+
+If Play refuses an upload, the AAB is still in that run's artifacts. Two
+refusals to expect while the app is new:
+
+- **"Package not found"**: Google
+  [documents](https://developers.google.com/android-publisher/edits) that
+  its API only works on an app that already has one bundle uploaded through
+  Play Console. Release the AAB to internal testing there by hand once.
+- **Only draft releases are accepted**: users of the API report that Play
+  says this for as long as Play Console lists the app as Draft, and that
+  releasing to internal testing by hand doesn't change it. Finish the app's
+  setup in Play Console so that it leaves Draft (they report that takes a
+  release to closed testing or beyond); until then, release each AAB to
+  internal testing by hand.
+
+Once a run's AAB has reached Play, by hand or by upload, run the workflow
+again rather than re-running that job: a re-run keeps its run number, and
+Play refuses a `versionCode` it has seen.
+
 ### iPhone
 
 `.github/workflows/ios.yml` runs on the same triggers on a macOS runner. It
