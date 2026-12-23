@@ -77,23 +77,14 @@ jobs:
           path: mobile/android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
       # After the artifact is stored, so the AAB is at hand if Play refuses it.
-      - name: Look for the Play credential
-        id: play
-        if: github.ref == 'refs/heads/main'
+      - name: Upload to Google Play (internal testing)
+        if: github.ref == 'refs/heads/main' && env.PLAY_JSON != ''
         env:
           # From Doppler (injected above), else the repository secret.
           PLAY_JSON: ${{ env.PLAY_SERVICE_ACCOUNT_JSON || secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-        run: |
-          if [ -n "$PLAY_JSON" ]; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::PLAY_SERVICE_ACCOUNT_JSON is not set: skipped the Google Play upload (docs/mobile.md)."
-          fi
-      - name: Upload to Google Play (internal testing)
-        if: steps.play.outputs.ready == 'true'
         uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
         with:
-          serviceAccountJsonPlainText: ${{ env.PLAY_SERVICE_ACCOUNT_JSON || secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          serviceAccountJsonPlainText: ${{ env.PLAY_JSON }}
           packageName: net.interstellarai.musenmingle
           releaseFiles: mobile/android/app/build/outputs/bundle/release/app-release.aab
           tracks: internal
