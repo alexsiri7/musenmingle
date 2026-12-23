@@ -68,11 +68,13 @@ npx cap sync android
 cd android && ./gradlew assembleDebug    # app/build/outputs/apk/debug/
 ```
 
-`overrides` in `mobile/package.json` forces `plist` 5, because every
-Capacitor CLI release so far asks for `plist` 3, which has a high-severity
-advisory (GHSA-rwwr-mcmf-whxp). `plist` 5 is an ES module that the CLI loads
-with `require`, hence Node 22.12 or later. Drop the override once
-`@capacitor/cli`, `native-run` and `simple-plist` ask for a fixed `plist`.
+`overrides` in `mobile/package.json` forces `plist` 5, because the latest
+`@capacitor/cli`, `native-run` and `simple-plist` still ask for `plist` 3,
+which has a high-severity advisory (GHSA-rwwr-mcmf-whxp). `plist` 5 is an
+ES module that they load with `require`, hence Node 22.12 or later. It also
+breaks `npx cap run ios` to a connected iPhone (`native-run` can't read the
+phone's pairing record); run on a phone from Xcode instead. Drop the
+override once all three packages ask for a fixed `plist`.
 
 The iPhone app needs a Mac with Xcode 26+:
 
