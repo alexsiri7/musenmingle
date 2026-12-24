@@ -10,6 +10,8 @@ import com.getcapacitor.BridgeWebViewClient;
 
 public class MainActivity extends BridgeActivity {
 
+    private PlayUpdate update;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -17,6 +19,25 @@ public class MainActivity extends BridgeActivity {
         if (bridge != null) {
             bridge.setWebViewClient(new SiteErrorPagesClient(bridge));
         }
+        update = new PlayUpdate(this);
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        update.onResume();
+    }
+
+    @Override
+    public void onPause() {
+        update.onPause();
+        super.onPause();
+    }
+
+    @Override
+    public void onDestroy() {
+        update.onDestroy();
+        super.onDestroy();
     }
 
     /**
