@@ -24,7 +24,8 @@
 //!   for Friends of Mall Galleries and under 25s…" → £7; "Free Admission" →
 //!   free).
 //! * Every item is placed at the Mall Galleries; the rooms ("North, East &
-//!   West Galleries") are kept in the payload only.
+//!   West Galleries") are kept in the payload only. An entry whose room is
+//!   "Online" (a print sale, #589) is out of scope and skipped.
 
 use async_trait::async_trait;
 use chrono::{NaiveDate, NaiveTime};
@@ -208,6 +209,10 @@ pub fn normalise_payload(payload: &Value) -> Result<Option<NewEvent>, SourceErro
         .map(clean_text)
         .filter(|t| !t.is_empty())
         .ok_or_else(|| SourceError::Parse("detail page without title".into()))?;
+    // Exact match: a show in the galleries and online stays listed.
+    if s("rooms").is_some_and(|r| r.eq_ignore_ascii_case("online")) {
+        return Ok(None);
+    }
     let dates: Vec<&str> = payload
         .get("dates")
         .and_then(Value::as_array)

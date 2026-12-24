@@ -78,6 +78,30 @@ fn normalised_output_snapshot() {
     insta::assert_json_snapshot!("mall_galleries_normalised", out);
 }
 
+/// The pages of the 2026-12-24 scraper check (#589).
+#[test]
+fn online_only_print_sale_is_skipped() {
+    let s = MallGalleries::new(SITE.parse().unwrap());
+    let parse = |file: &str, slug: &str, label: Option<&str>| {
+        let url: Url = format!("{SITE}/exhibitions-events/{slug}").parse().unwrap();
+        parse_detail(&fixture(&format!("{DIR}/{file}")), &url, label).expect("detail parses")
+    };
+
+    let prints = parse("qa-2026-12-24.html", "fba-editions-collect-art", None);
+    assert_eq!(prints.payload["rooms"], "Online");
+    assert_eq!(s.normalise(&prints).expect("normalise"), None);
+
+    let show = parse(
+        "qa-2026-12-24-2.html",
+        "hesketh-hubbard-art-society-annual-exhibition-2027",
+        Some("Exhibition"),
+    );
+    insta::assert_json_snapshot!(
+        "mall_galleries_qa_2026_12_24",
+        s.normalise(&show).expect("normalise")
+    );
+}
+
 #[test]
 fn news_teasers_are_not_listed() {
     assert!(

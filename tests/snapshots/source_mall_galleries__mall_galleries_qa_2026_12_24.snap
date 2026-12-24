@@ -1,0 +1,28 @@
+---
+source: tests/source_mall_galleries.rs
+expression: "s.normalise(&show).expect(\"normalise\")"
+---
+{
+  "title": "Hesketh Hubbard Art Society Annual Exhibition 2027",
+  "description": "The Hesketh Hubbard Art Society, a member of the Federation of British Artists, welcomes you to their annual exhibition at Mall Galleries. With over 120 members, the Hesketh Hubbard is London's largest - and one of its oldest life drawing groups - founded in 1930 by the Royal Society of British Artists. They meet most weeks in Mall Galleries to draw from three models. The Hesketh Hubbard Art Society Annual Exhibition showcases a wide range of portraits and figurative works, from spontaneous studies produced in the life room to more considered pieces developed in the studio.",
+  "venue_name": "Mall Galleries",
+  "address": "The Mall, London SW1Y 5BD",
+  "lat": 51.5063,
+  "lng": -0.131,
+  "starts_at": "2027-03-08T00:00:00Z",
+  "ends_at": "2027-03-13T00:00:00Z",
+  "all_day": true,
+  "price": {
+    "is_free": false,
+    "min": "7",
+    "max": "7",
+    "currency": "GBP"
+  },
+  "url": "https://www.mallgalleries.org.uk/exhibitions-events/hesketh-hubbard-art-society-annual-exhibition-2027",
+  "image_url": "https://www.mallgalleries.org.uk/sites/default/files/styles/meta_facebook/public/banner-images/Website-banner-HHAS-Exhibition_0.png?itok=y4cEikJf",
+  "category": "exhibition",
+  "tags": [
+    "art"
+  ],
+  "dedupe_key": "hesketh-hubbard-art-society-annual-exhibition-2027|2027-03-08|mall"
+}
