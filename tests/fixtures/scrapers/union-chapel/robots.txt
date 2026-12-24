@@ -128,3 +128,9 @@ Disallow: /
 
 # END Cloudflare Managed Content
 
+# START nuxt-robots (indexable)
+User-agent: *
+Disallow: 
+
+Sitemap: https://unionchapel.org.uk/sitemap.xml
+# END nuxt-robots

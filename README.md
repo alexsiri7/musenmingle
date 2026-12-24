@@ -292,13 +292,15 @@ cron ─────▶ |  musenmingle-ingest   |        |       musenmingle-api
     description and the free flag. Every event is music, with subtags from
     the card's words ("EFG London Jazz Festival" → jazz); theatre, dance,
     comedy and cancelled events skipped.
-  - `union-chapel` — CSS on the `/whats-on` cards (no JSON-LD; title and
-    dated "Fri 6 Nov 2026" line) and, for in-scope upcoming cards, their
-    event pages (capped at 30 a run): the sidebar's free-text WHEN lines
-    give the start (the "Start"/"Onstage" time, else doors, else a range or
-    the date line's time; "Ends" is the end, the curfew is not), TICKET
-    PRICE the price, the paragraphs before the venue's boilerplate the
-    description. Only the arty end of the mixed programme: titles naming a
+  - `union-chapel` — the Nuxt payload of `/venue/whats-on` (no `Event`
+    JSON-LD; every upcoming event with its title and date, where the HTML
+    has only the first 36 cards) and, for in-scope events, of their event
+    pages (capped at 30 a run): the free-text `when` lines give the start
+    (the "Start"/"Onstage" time, else doors, else a range or the date
+    line's time; "Ends" is the end, the curfew is not), the paragraphs
+    before the venue's boilerplate the description. No price (the pages
+    have none) and no images (their host's robots.txt disallows them).
+    Only the arty end of the mixed programme: titles naming a
     `crate::music` genre (organ recitals, choirs, orchestras, a Requiem) or
     the chapel's own Daylight Music and Sunday jazz jam are music, titles
     naming a talk are talks; mainstream gigs, comedy, films, tours,
