@@ -61,7 +61,8 @@ cron ─────▶ |  musenmingle-ingest   |        |       musenmingle-api
   - `mall-galleries` — CSS-selector scraper (no JSON-LD): the homepage's
     server-rendered current + upcoming exhibition teasers (the
     `/exhibitions-events` list is a JavaScript app) → detail pages for
-    dates, admission price and description.
+    dates, admission price and description; entries located "Online" (print
+    sales) skipped.
   - `whitechapel-gallery` — CSS-selector scraper (no JSON-LD): exhibitions
     listing → detail pages for dates and free-entry status.
   - `courtauld` — the site's listing is rendered by JavaScript, so it reads
