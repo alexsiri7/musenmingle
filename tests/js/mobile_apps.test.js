@@ -295,11 +295,18 @@ test("Scenario: Saving in the app", () => {
   const id = "0414a989-8ba8-41da-a6ac-b92720727755";
   app.storeSaved(s, app.toggle(app.loadSaved(s), { id, title: "Life drawing" }, "2026-10-22T10:00:00Z"));
   assert.ok(app.isSaved(app.loadSaved(s), id));
-  // The shell adds nothing that could send it: Capacitor's own packages only,
-  // so any new SDK has to be argued for here.
+  // The shell adds nothing that could send it: Capacitor's own packages
+  // and, on Android, AndroidX and Google's Play update library, so any new SDK
+  // has to be argued for here.
   for (const dep of shellDeps()) {
     assert.doesNotMatch(dep, TRACKERS);
     assert.ok(dep.startsWith("@capacitor/") || dep === "typescript", dep);
+  }
+  const gradle = code(read("mobile/android/app/build.gradle"));
+  const shipped = [...blockAt(gradle, gradle.search(/^dependencies\b/m)).matchAll(/^\s*(?:api|implementation|releaseImplementation)\b(.*)$/gm)];
+  assert.ok(shipped.length > 0);
+  for (const [, dep] of shipped) {
+    assert.match(dep, /["'](androidx\.[\w.]+:|com\.google\.android\.play:app-update:)|project\(':capacitor-|fileTree\(/);
   }
   // Nor does either phone copy the WebView's storage to a backup.
   assert.match(androidManifest(), /android:allowBackup="false"/);

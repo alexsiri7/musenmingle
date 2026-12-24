@@ -183,6 +183,7 @@ app shows the offline page; "See it on …" opens the phone's browser
 (Safari on iPhone); on iPhone "Add to calendar" on an event and
 "Download .ics" on `/calendar` open Safari's add-to-Calendar sheet, not
 the offline page; refusing location leaves everything but "Near me"
-working; on iPhone the page starts below the status bar, and a device
+working; on Android, with an older build installed from Play, opening the
+app offers the newer one and then asks to restart; on iPhone the page starts below the status bar, and a device
 backup leaves `Library/WebKit` out (a failure to exclude it is logged
 in the device console).
