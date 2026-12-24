@@ -1,43 +1,44 @@
 //! Union Chapel (Compton Terrace, Islington, N1) — the arty end of a
-//! working chapel's mixed programme, from the site's server-rendered
-//! "What's On" page and event pages (issue #221).
+//! working chapel's mixed programme, from the Nuxt payload of the site's
+//! "What's On" page and event pages (issues #221, #590).
 //!
-//! * robots.txt (checked 2026-11-08, saved as a fixture) is Cloudflare's
+//! * robots.txt (checked 2026-12-24, saved as a fixture) is Cloudflare's
 //!   managed block: `User-agent: *` gets `Allow: /` (with a content signal
 //!   `ai-train=no`, which ingest doesn't touch); only AI-training crawlers
 //!   are disallowed.
-//! * No JSON-LD on the listing or the event pages, so CSS. `/whats-on`
-//!   holds every card at once (`#items .item`, about 120 on 2026-11-08, not
-//!   in date order, a few already past). A card has its event page link
-//!   (`/whats-on/<slug>`, written as absolute `https://unionchapel.org.uk`
-//!   URLs; the page is read from the listing's own origin), a background
-//!   image, the title (the first `.card-title`) and the date with its year
-//!   (`.card-inner strong`: "Fri 6 Nov 2026"). Past cards are dropped.
+//! * No `Event` JSON-LD on the listing or the event pages, but both embed
+//!   their data (`ibraaz::nuxt_payload`). `/venue/whats-on` carries every
+//!   upcoming event (106 on 2026-12-24, in date order) with its slug, name
+//!   and `start_date`; its HTML has cards for the first 36 only, the rest
+//!   being paged in by script. An event's page is `/venue/whats-on/<slug>`.
+//! * No images: they are all on `unionchapel.pazaz.studio`, whose robots.txt
+//!   disallows everything (checked 2026-12-24).
 //! * Scope (issue #209, option (b)): the programme is mostly mainstream
 //!   gigs, comedy, podcasts, films and building tours, and neither the
-//!   cards nor the pages carry usable genre labels (the "Concert" filter
-//!   class is on comedy too). So only titles naming an arty music genre
+//!   listing nor the pages carry usable genre labels (`performance_type` is
+//!   empty). So only titles naming an arty music genre
 //!   (`crate::music`'s keywords: "An Organ Recital with …", "… Requiem",
 //!   "… Choir", "… Orchestra") or one of the chapel's own music series
 //!   ([`OWN_SERIES`]: Daylight Music, the Sunday jazz jam) are music, and
 //!   titles naming a talk (`map_category`) are talks; the rest, sing-alongs
 //!   and cancelled events are skipped. `qa_scope` tells the scraper check.
-//! * Each in-scope card's event page (at most [`MAX_DETAILS`] a run) gives
-//!   the time, price and description; without it (failed or over the cap,
-//!   reported) the event is left out, since the card has no time. The
-//!   sidebar's WHEN lines are free text in London wall clock: "Doors
-//!   6.30pm", "Starts 7pm", "Show Starts: 7.45pm", "Onstage 8pm", "Doors &
-//!   Bar 18:00", "Ends 20:30", "Curfew 10.30pm", "2pm - 4:30pm" or a time on
-//!   the date line ("Sunday 8th November 2026. 10:50am."). The start is the
-//!   start line's time, else the doors', else an unlabelled range's or the
-//!   date line's ([`event_times`]); the end is "Ends" or the range's end, not
-//!   the curfew. A page with no time at all is all day. TICKET PRICE ("FREE
-//!   event", "Suggested donation £5 at the door.") is read with
-//!   `parse_price`; otherwise the price is only on the ticket sites, which
-//!   are never fetched. The description is the page's paragraphs up to the
-//!   venue's boilerplate (Margins Cafe dinners, "More Information:"); a
-//!   cafe note above the text is passed over.
-//!   A page headed "CANCELLED" is skipped.
+//! * Each in-scope event's page (at most [`MAX_DETAILS`] a run) gives the
+//!   time and description; without it (failed or over the cap, reported)
+//!   the event is left out, since the listing has no time. Its `when` lines
+//!   are free text in London wall clock: "Doors 6.30pm", "Starts 7pm",
+//!   "Show Starts: 7.45pm", "Onstage 8pm", "Doors & Bar 18:00", "Ends
+//!   20:30", "Curfew 10.30pm", "2pm - 4:30pm" or a time on the date line
+//!   ("Sunday 8th November 2026. 10:50am."). The start is the start line's
+//!   time, else the doors', else an unlabelled range's or the date line's
+//!   ([`event_times`]); the end is "Ends" or the range's end, not the
+//!   curfew. A page with no time at all is all day. Pages have no price
+//!   field (prices are on the ticket sites, which are never fetched); a door
+//!   price in the text ("available on the door (£15)") is not read. The
+//!   description is the paragraphs of `content` up to the venue's
+//!   boilerplate (Margins Cafe dinners, "More Information:"); a cafe note
+//!   above the text is passed over. An event whose content is headed
+//!   "CANCELLED", or whose `strapline` says so (where the site now puts
+//!   "SOLD-OUT" and "RESCHEDULED"), is skipped.
 
 use async_trait::async_trait;
 use chrono::{NaiveDate, NaiveTime, Utc};
@@ -45,18 +46,18 @@ use scraper::{ElementRef, Html, Selector};
 use serde_json::{Value, json};
 use url::Url;
 
+use super::ibraaz::nuxt_payload;
 use super::{Source, SourceError};
 use crate::fetch::FetchContext;
-use crate::model::{Category, NewEvent, RawEvent};
+use crate::model::{Category, NewEvent, Price, RawEvent};
 use crate::normalise::{
     clean_description, clean_text, dedupe_key, london_date, london_to_utc, map_category,
-    month_number, padded_words, parse_price,
+    padded_words,
 };
 
 pub const KEY: &str = "union-chapel";
-pub const LISTING_PATH: &str = "/whats-on";
-const EVENT_PREFIX: &str = "/whats-on/";
-/// At most this many event pages a run (8 in-scope cards on 2026-11-08).
+pub const LISTING_PATH: &str = "/venue/whats-on";
+/// At most this many event pages a run (6 in scope on 2026-12-24).
 pub const MAX_DETAILS: usize = 30;
 const VENUE_NAME: &str = "Union Chapel";
 /// The venues this site speaks for (`sources::own_venues`).
@@ -126,61 +127,50 @@ pub fn scope(title: &str) -> Option<(Category, Vec<String>)> {
     (map_category(&[title]) == Some(Category::Talk)).then(|| (Category::Talk, Vec::new()))
 }
 
-/// A card's printed date ("Fri 6 Nov 2026").
-pub fn parse_card_date(text: &str) -> Option<NaiveDate> {
-    let words: Vec<&str> = text.split_whitespace().collect();
-    let [_, day, month, year] = words[..] else {
-        return None;
-    };
-    NaiveDate::from_ymd_opt(year.parse().ok()?, month_number(month)?, day.parse().ok()?)
-}
-
-/// The image URL in a card's `background-image: url("…")` style.
-fn background_image(style: &str) -> Option<&str> {
-    let (_, rest) = style.split_once("url(")?;
-    let (url, _) = rest.split_once(')')?;
-    Some(url.trim().trim_matches(['"', '\'']).trim()).filter(|u| !u.is_empty())
-}
-
-/// The cards on the What's On page fetched from `page_url`, in page order,
-/// one per event page; `None` when the page has no card list at all (not
-/// the same as an empty one).
-pub fn parse_listing(html: &str, page_url: &Url) -> Option<Vec<Value>> {
-    let doc = Html::parse_document(html);
-    let list = doc.select(&selector("#items")).next()?;
-    let mut cards: Vec<Value> = Vec::new();
-    for card in list.select(&selector(".item")) {
-        let Some(slug) = card
-            .select(&selector("a[href]"))
-            .filter_map(|a| page_url.join(a.value().attr("href")?.trim()).ok())
-            .find_map(|u| {
-                u.path()
-                    .strip_prefix(EVENT_PREFIX)
-                    .filter(|s| !s.is_empty() && !s.contains('/'))
-                    .map(str::to_string)
-            })
-        else {
-            continue;
-        };
-        if cards.iter().any(|c| c["slug"] == slug.as_str()) {
-            continue;
+/// The events in a decoded payload: every object with a slug, a name and a
+/// `start_date`, wherever it is (the page's data is keyed by build hashes).
+fn payload_events(value: &Value) -> Vec<&Value> {
+    match value {
+        Value::Object(map)
+            if ["slug", "name", "start_date"]
+                .iter()
+                .all(|k| map.contains_key(*k)) =>
+        {
+            vec![value]
         }
-        let Ok(url) = page_url.join(&format!("{EVENT_PREFIX}{slug}")) else {
-            continue;
-        };
-        let image = card
-            .select(&selector(".card-image[style]"))
-            .filter_map(|e| background_image(e.value().attr("style")?))
-            .find_map(|u| page_url.join(u).ok());
-        cards.push(json!({
-            "slug": slug,
-            "url": url.as_str(),
-            "title": card.select(&selector(".card-title")).next().map(text_of),
-            "date": card.select(&selector(".card-inner strong")).next().map(text_of),
-            "image_url": image.map(|u| u.to_string()),
-        }));
+        Value::Object(map) => map.values().flat_map(payload_events).collect(),
+        Value::Array(items) => items.iter().flat_map(payload_events).collect(),
+        _ => Vec::new(),
     }
-    Some(cards)
+}
+
+/// The events of the What's On page fetched from `page_url`, in page order.
+/// A page without any is an error: the venue always has a programme, so its
+/// markup must have changed.
+pub fn parse_listing(html: &str, page_url: &Url) -> Result<Vec<Value>, String> {
+    let payload = nuxt_payload(html)?;
+    let cards: Vec<Value> = payload_events(&payload)
+        .into_iter()
+        .filter_map(|e| {
+            let slug = e["slug"].as_str()?;
+            let url = page_url.join(&format!("{LISTING_PATH}/{slug}")).ok()?;
+            Some(json!({
+                "slug": slug,
+                "url": url.as_str(),
+                "title": e["name"].as_str().map(clean_text),
+                "date": e["start_date"],
+            }))
+        })
+        .collect();
+    if cards.is_empty() {
+        return Err("no events in the Nuxt payload".into());
+    }
+    Ok(cards)
+}
+
+/// A card's day (`start_date`: "2027-01-10").
+fn card_date(card: &Value) -> Option<NaiveDate> {
+    card["date"].as_str()?.parse().ok()
 }
 
 /// Whether a card is worth its event page: in scope and not over before
@@ -188,40 +178,23 @@ pub fn parse_listing(html: &str, page_url: &Url) -> Option<Vec<Value>> {
 /// reports it.
 pub fn wanted(card: &Value, listed_on: NaiveDate) -> bool {
     card["title"].as_str().and_then(scope).is_some()
-        && !card["date"]
-            .as_str()
-            .and_then(parse_card_date)
-            .is_some_and(|d| d < listed_on)
+        && card_date(card).is_none_or(|d| d >= listed_on)
 }
 
-/// What an event page adds to its card: the sidebar's WHEN lines, its
-/// TICKET PRICE text, the description and whether it is headed
-/// "CANCELLED". `None` when it is not an event page.
-pub fn parse_detail(html: &str) -> Option<Value> {
-    let doc = Html::parse_document(html);
-    let article = doc.select(&selector("#content article")).next()?;
-    let sidebar = doc.select(&selector(".sidebar .pl-4")).next()?;
+/// The non-empty lines of a `when` text: its paragraphs, some of which
+/// hold several lines split by `<br>`.
+fn when_lines(html: &str) -> Vec<String> {
+    Html::parse_fragment(&html.replace("<br", "</p><p"))
+        .select(&selector("p"))
+        .map(text_of)
+        .filter(|line| !line.is_empty())
+        .collect()
+}
 
-    let mut when: Vec<String> = Vec::new();
-    let mut price: Vec<String> = Vec::new();
-    let mut section = String::new();
-    for e in sidebar.child_elements() {
-        let text = text_of(e);
-        match e.value().name() {
-            "h6" => section = text.to_uppercase(),
-            "p" if text.is_empty() => {}
-            "p" if section == "WHEN" => when.push(text),
-            "p" if section == "TICKET PRICE" => price.push(text),
-            _ => {}
-        }
-    }
-
-    let headings = selector("h1, h2, h3, h4, h5, h6");
-    let cancelled = article
-        .select(&headings)
-        .any(|h| padded_words(&text_of(h)).contains(" cancelled "));
-    let mut description: Vec<String> = Vec::new();
-    for e in article.select(&selector("h1, h2, h3, h4, h5, h6, p")) {
+/// The paragraphs of an event's `content` that describe it.
+fn description(content: &Html) -> Option<String> {
+    let mut paragraphs: Vec<String> = Vec::new();
+    for e in content.select(&selector("h1, h2, h3, h4, h5, h6, p")) {
         let text = text_of(e);
         let lower = text.to_lowercase();
         if lower.starts_with("more information") {
@@ -230,19 +203,36 @@ pub fn parse_detail(html: &str) -> Option<Value> {
         // Notes about the cafe can sit above the text too; below it, they
         // start the boilerplate.
         if lower.contains("margins") || lower.contains("dinner") {
-            if description.is_empty() {
+            if paragraphs.is_empty() {
                 continue;
             }
             break;
         }
         if e.value().name() == "p" && !text.is_empty() {
-            description.push(e.html());
+            paragraphs.push(e.html());
         }
     }
-    Some(json!({
-        "when": when,
-        "price": (!price.is_empty()).then(|| price.join(" ")),
-        "description": (!description.is_empty()).then(|| description.join("\n")),
+    (!paragraphs.is_empty()).then(|| paragraphs.join("\n"))
+}
+
+/// What the page of event `slug` adds to its card: the `when` lines, the
+/// description and whether it is cancelled.
+pub fn parse_detail(html: &str, slug: &str) -> Result<Value, String> {
+    let payload = nuxt_payload(html)?;
+    let event = payload_events(&payload)
+        .into_iter()
+        .find(|e| e["slug"] == slug && e.get("when").is_some())
+        .ok_or("no such event in its page's Nuxt payload")?;
+    let text = |key: &str| event[key].as_str().unwrap_or_default();
+    let content = Html::parse_fragment(text("content"));
+    let cancelled = content
+        .select(&selector("h1, h2, h3, h4, h5, h6"))
+        .map(text_of)
+        .chain([text("strapline").to_string()])
+        .any(|t| padded_words(&t).contains(" cancelled "));
+    Ok(json!({
+        "when": when_lines(text("when")),
+        "description": description(&content),
         "cancelled": cancelled,
     }))
 }
@@ -337,9 +327,8 @@ pub fn normalise_payload(payload: &Value) -> Result<Option<NewEvent>, SourceErro
     let Some((category, tags)) = scope(title) else {
         return Ok(None);
     };
-    let date = text("date")
-        .and_then(parse_card_date)
-        .ok_or_else(|| SourceError::Parse(format!("{title:?}: date {:?}", text("date"))))?;
+    let date = card_date(card)
+        .ok_or_else(|| SourceError::Parse(format!("{title:?}: date {}", card["date"])))?;
     let listed_on = payload["listed_on"]
         .as_str()
         .and_then(|d| d.parse::<NaiveDate>().ok())
@@ -381,12 +370,9 @@ pub fn normalise_payload(payload: &Value) -> Result<Option<NewEvent>, SourceErro
         starts_at,
         ends_at,
         all_day,
-        price: detail["price"]
-            .as_str()
-            .map(parse_price)
-            .unwrap_or_default(),
+        price: Price::default(),
         url: text("url").map(str::to_string),
-        image_url: text("image_url").map(str::to_string),
+        image_url: None,
         category,
         tags,
     }))
@@ -406,7 +392,7 @@ impl Source for UnionChapel {
             .map_err(|e| SourceError::Config(e.to_string()))?;
         let listing = ctx.get_text(&listing_url).await?;
         let cards = parse_listing(&listing, &listing_url)
-            .ok_or_else(|| SourceError::Parse(format!("no event cards on {LISTING_PATH}")))?;
+            .map_err(|e| SourceError::Parse(format!("{LISTING_PATH}: {e}")))?;
         let mut out = Vec::new();
         for (n, card) in cards.iter().filter(|c| wanted(c, listed_on)).enumerate() {
             let slug = card["slug"].as_str().unwrap_or_default();
@@ -421,9 +407,9 @@ impl Source for UnionChapel {
                 continue;
             };
             match ctx.get_text(&url).await {
-                Ok(html) => match parse_detail(&html) {
-                    Some(detail) => out.push(raw_event(card, listed_on, detail)),
-                    None => ctx.report_error(format!("{slug}: no event article on its page")),
+                Ok(html) => match parse_detail(&html, slug) {
+                    Ok(detail) => out.push(raw_event(card, listed_on, detail)),
+                    Err(e) => ctx.report_error(format!("{slug}: {e}")),
                 },
                 Err(e) => ctx.report_error(format!("{slug}: {e}")),
             }
@@ -443,8 +429,8 @@ impl Source for UnionChapel {
              whose titles say so (a talk, lecture, conversation or discussion). \
              Mainstream gigs, comedy, podcasts, films, building tours, sing-alongs, \
              \"An Evening with ...\" shows whose titles name no talk, and cancelled \
-             events are left out on purpose; prices are on the ticket sites, \
-             so only a page's own TICKET PRICE is read.",
+             events are left out on purpose; the pages have no price field, and a \
+             door price mentioned in the text is not read.",
         )
     }
 }
@@ -581,33 +567,80 @@ mod tests {
     }
 
     #[test]
-    fn past_cards_are_not_wanted_but_unreadable_dates_are() {
-        let card = |date: &str| json!({"title": "Organ recital", "date": date});
-        let today = NaiveDate::from_ymd_opt(2026, 11, 8).unwrap();
-        assert!(!wanted(&card("Sat 7 Nov 2026"), today));
-        assert!(wanted(&card("Sun 8 Nov 2026"), today));
-        assert!(wanted(&card("TBC"), today));
-        assert!(!wanted(
-            &json!({"title": "Jake Bugg", "date": "Sun 8 Nov 2026"}),
-            today
-        ));
+    fn when_lines_split_paragraphs_and_line_breaks() {
+        assert_eq!(
+            when_lines("<p>Doors open 5:30pm<br>Show starts 6pm</p><p>&nbsp;</p>"),
+            lines(&["Doors open 5:30pm", "Show starts 6pm"])
+        );
+        assert_eq!(
+            when_lines("<p>Doors <strong>7pm</strong><br />\r\nEnds 9pm</p>"),
+            lines(&["Doors 7pm", "Ends 9pm"])
+        );
+    }
+
+    /// An event page whose payload holds `event`.
+    fn event_page(event: &[(&str, &str)]) -> String {
+        let mut values = vec![json!({})];
+        for (key, value) in event {
+            values[0][key] = json!(values.len());
+            values.push(json!(value));
+        }
+        format!(
+            r#"<script type="application/json" id="__NUXT_DATA__">{}</script>"#,
+            Value::Array(values)
+        )
     }
 
     #[test]
-    fn card_dates() {
-        assert_eq!(
-            parse_card_date("Fri 6 Nov 2026"),
-            NaiveDate::from_ymd_opt(2026, 11, 6)
-        );
-        assert_eq!(parse_card_date("6 Nov 2026"), None);
-        assert_eq!(parse_card_date("Fri 6 Nov"), None);
+    fn a_cancelled_heading_or_strapline_cancels_the_event() {
+        let cancelled = |strapline: &str, content: &str| {
+            let page = event_page(&[
+                ("slug", "x"),
+                ("name", "Organ recital"),
+                ("start_date", "2027-01-10"),
+                ("when", "<p>Doors 7pm</p>"),
+                ("strapline", strapline),
+                ("content", content),
+            ]);
+            parse_detail(&page, "x").unwrap()["cancelled"] == true
+        };
+        assert!(cancelled("CANCELLED: SJM Concerts Presents", ""));
+        assert!(cancelled("SJM Concerts Presents", "<h1>CANCELLED</h1>"));
+        assert!(!cancelled(
+            "RESCHEDULED: SJM Concerts Presents",
+            "<p>Tickets can't be cancelled.</p>"
+        ));
+    }
+
+    /// Without the field, every event would silently become all-day.
+    #[test]
+    fn an_event_page_without_its_when_field_is_an_error() {
+        let page = event_page(&[
+            ("slug", "x"),
+            ("name", "Organ recital"),
+            ("start_date", "2027-01-10"),
+        ]);
+        assert!(parse_detail(&page, "x").is_err());
+    }
+
+    #[test]
+    fn past_cards_are_not_wanted_but_unreadable_dates_are() {
+        let card = |date: &str| json!({"title": "Organ recital", "date": date});
+        let today = NaiveDate::from_ymd_opt(2026, 11, 8).unwrap();
+        assert!(!wanted(&card("2026-11-07"), today));
+        assert!(wanted(&card("2026-11-08"), today));
+        assert!(wanted(&card("TBC"), today));
+        assert!(!wanted(
+            &json!({"title": "Jake Bugg", "date": "2026-11-08"}),
+            today
+        ));
     }
 
     fn payload(date: &str, title: &str, detail: Value) -> Value {
         json!({
             "card": {
                 "slug": "x",
-                "url": "https://unionchapel.org.uk/whats-on/x",
+                "url": "https://unionchapel.org.uk/venue/whats-on/x",
                 "title": title,
                 "date": date,
             },
@@ -619,7 +652,7 @@ mod tests {
     #[test]
     fn a_page_without_a_time_is_all_day() {
         let detail = json!({"when": ["Wednesday 9th December 2026"], "cancelled": false});
-        let ev = normalise_payload(&payload("Wed 9 Dec 2026", "Organ recital", detail))
+        let ev = normalise_payload(&payload("2026-12-09", "Organ recital", detail))
             .unwrap()
             .unwrap();
         assert!(ev.all_day);
@@ -631,17 +664,17 @@ mod tests {
     fn past_and_cancelled_events_are_skipped_and_a_missing_page_is_an_error() {
         let detail = json!({"when": ["Doors 7pm"], "cancelled": false});
         assert!(
-            normalise_payload(&payload("Sat 7 Nov 2026", "Organ recital", detail.clone()))
+            normalise_payload(&payload("2026-11-07", "Organ recital", detail.clone()))
                 .unwrap()
                 .is_none()
         );
         let cancelled = json!({"when": ["Doors 7pm"], "cancelled": true});
         assert!(
-            normalise_payload(&payload("Mon 9 Nov 2026", "Orchestra", cancelled))
+            normalise_payload(&payload("2026-11-09", "Orchestra", cancelled))
                 .unwrap()
                 .is_none()
         );
-        let err = normalise_payload(&payload("Mon 9 Nov 2026", "Orchestra", Value::Null))
+        let err = normalise_payload(&payload("2026-11-09", "Orchestra", Value::Null))
             .unwrap_err()
             .to_string();
         assert!(err.contains("no event page"), "{err}");
