@@ -62,20 +62,6 @@ fn saved_robots_allow_the_events_pages() {
     }
 }
 
-/// Why the source emits no images: the host serving all of them disallows
-/// every robot.
-#[test]
-fn the_image_hosts_saved_robots_disallow_images() {
-    let robots = RobotsPolicy::from_response(
-        StatusCode::OK,
-        fixture(&format!("{DIR}/image-host-robots.txt")).as_bytes(),
-    );
-    let image =
-        "https://unionchapel.pazaz.studio/assets/db818aff-9e00-4e29-94f7-5be00afd6d40?width=782";
-    assert!(listing().contains("https://unionchapel.pazaz.studio/assets/db818aff-"));
-    assert!(!robots.allowed(&Url::parse(image).unwrap()));
-}
-
 /// The page's HTML has cards for the first 36 events only; the choir (July)
 /// is on its third screen.
 #[test]

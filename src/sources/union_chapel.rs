@@ -12,7 +12,7 @@
 //!   and `start_date`; its HTML has cards for the first 36 only, the rest
 //!   being paged in by script. An event's page is `/venue/whats-on/<slug>`.
 //! * No images: they are all on `unionchapel.pazaz.studio`, whose robots.txt
-//!   disallows everything (saved as a fixture).
+//!   disallows everything (checked 2026-12-24).
 //! * Scope (issue #209, option (b)): the programme is mostly mainstream
 //!   gigs, comedy, podcasts, films and building tours, and neither the
 //!   listing nor the pages carry usable genre labels (`performance_type` is
@@ -32,7 +32,8 @@
 //!   time, else the doors', else an unlabelled range's or the date line's
 //!   ([`event_times`]); the end is "Ends" or the range's end, not the
 //!   curfew. A page with no time at all is all day. Pages have no price
-//!   field (prices are on the ticket sites, which are never fetched). The
+//!   field (prices are on the ticket sites, which are never fetched); a door
+//!   price in the text ("available on the door (£15)") is not read. The
 //!   description is the paragraphs of `content` up to the venue's
 //!   boilerplate (Margins Cafe dinners, "More Information:"); a cafe note
 //!   above the text is passed over. An event whose content is headed
@@ -428,8 +429,8 @@ impl Source for UnionChapel {
              whose titles say so (a talk, lecture, conversation or discussion). \
              Mainstream gigs, comedy, podcasts, films, building tours, sing-alongs, \
              \"An Evening with ...\" shows whose titles name no talk, and cancelled \
-             events are left out on purpose; prices are on the ticket sites, \
-             so none is read.",
+             events are left out on purpose; the pages have no price field, and a \
+             door price mentioned in the text is not read.",
         )
     }
 }

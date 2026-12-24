@@ -299,7 +299,8 @@ cron ─────▶ |  musenmingle-ingest   |        |       musenmingle-api
     (the "Start"/"Onstage" time, else doors, else a range or the date
     line's time; "Ends" is the end, the curfew is not), the paragraphs
     before the venue's boilerplate the description. No price (the pages
-    have none) and no images (their host's robots.txt disallows them).
+    have no price field; a door price mentioned in the text is not read)
+    and no images (their host's robots.txt disallows them).
     Only the arty end of the mixed programme: titles naming a
     `crate::music` genre (organ recitals, choirs, orchestras, a Requiem) or
     the chapel's own Daylight Music and Sunday jazz jam are music, titles
