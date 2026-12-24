@@ -39,8 +39,13 @@ tests are `tests/js/mobile_apps.test.js`.
   (`NSLocationWhenInUseUsageDescription`); each phone asks only when the
   site requests a position, i.e. when someone taps "Use my exact
   coordinates" on `/map`. Never background location.
-- **Privacy**: no SDKs beyond Capacitor's own packages (the tests reject
-  anything else). Saved and hidden events (the site's `localStorage`) are
+- **Updates (Android)**: when Google Play has a newer version, `PlayUpdate`
+  offers it on opening, downloads it while the app stays in use and then
+  asks to restart. Only an app installed from Play is offered updates.
+- **Privacy**: no npm packages beyond Capacitor's own (the tests reject
+  anything else), and on Android only Google's Play update library
+  (`com.google.android.play:app-update`), which asks the phone's Play Store
+  app about updates. Saved and hidden events (the site's `localStorage`) are
   not copied to a backup: `android:allowBackup="false"` on Android, and on
   iPhone `ViewController.swift` excludes WebKit's data (`Library/WebKit`)
   from iCloud and computer backups. The iOS privacy manifest

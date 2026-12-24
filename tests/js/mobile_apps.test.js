@@ -212,6 +212,19 @@ test("The app shows the site's own HTTP error pages, not the offline page", () =
   assert.match(blockAt(java, onCreate), new RegExp(`\\.setWebViewClient\\(\\s*new\\s+${cls[1]}\\(`));
 });
 
+test("The Android app offers Google Play's newer version", () => {
+  // Operator check: with an older build installed from Play, opening the app
+  // shows Play's update question, then "Restart" once it is downloaded.
+  const java = sources("mobile/android/app/src/main/java", [".java"]).map(code).join("\n");
+  const onResume = java.indexOf("void onResume(");
+  assert.ok(onResume >= 0, "MainActivity.onResume not found");
+  assert.match(blockAt(java, onResume), /update\.onResume\(\)/);
+  assert.match(java, /UpdateAvailability\.UPDATE_AVAILABLE/);
+  assert.match(java, /\.startUpdateFlow\(/);
+  assert.match(java, /\.completeUpdate\(\)/);
+  assert.match(read("mobile/android/app/build.gradle"), /com\.google\.android\.play:app-update:/);
+});
+
 test("The iPhone app opens calendar files in Safari, not the offline page", () => {
   // Capacitor's iOS delegate loads errorPath for every failed load. WebKit
   // can't show the site's .ics files, so the app's own delegate sends them to
