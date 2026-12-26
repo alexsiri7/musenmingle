@@ -1,0 +1,56 @@
+---
+source: tests/source_artlogic.rs
+expression: "normalised(KEY, &cards)"
+---
+[
+  {
+    "event": {
+      "address": "20 Bruton Place, London W1J 6LY",
+      "all_day": true,
+      "category": "exhibition",
+      "dedupe_key": "winter-show-bruton-place-london|2027-01-05|charles-burnand",
+      "description": "Charles Burnand Gallery welcomes the new year with a curated selection of art furniture, illuminated sculpture and objects by twenty artists from the gallery’s international roster. Bringing together new works and gallery favourites, the exhibition celebrates the breadth of artistic practice, materials and craftsmanship represented by the gallery.",
+      "ends_at": "2027-02-27T00:00:00Z",
+      "image_url": "https://static-assets.artlogic.net/w_1200,c_limit,f_auto,fl_lossy,q_auto/ws-artlogicwebsite0400/usr/images/exhibitions/main_image_override/50/winter-show-2026-poster-10-2-.png",
+      "lat": null,
+      "lng": null,
+      "price": {
+        "currency": null,
+        "is_free": false,
+        "max": null,
+        "min": null
+      },
+      "starts_at": "2027-01-05T00:00:00Z",
+      "tags": [],
+      "title": "Winter Show: Bruton Place, London",
+      "url": "https://charlesburnand.com/exhibitions/50-winter-show-bruton-place-london/",
+      "venue_name": "Charles Burnand Gallery"
+    },
+    "id": "charlesburnand.com:50"
+  },
+  {
+    "event": {
+      "address": "Strand, London WC2R 1LA",
+      "all_day": true,
+      "category": "exhibition",
+      "dedupe_key": "collect-2027-beyond-familiar-somerset-house-london|2027-02-24|somerset-house",
+      "description": "For Collect 2027, Charles Burnand Gallery presents Beyond the Familiar, bringing together six international artists whose works explore transformation through material and sculptural form. We encounter objects through a lifetime of accumulated associations. A chair, a cabinet, a vessel – each carries an understood identity, shaped by our experience...",
+      "ends_at": "2027-02-28T00:00:00Z",
+      "image_url": "https://static-assets.artlogic.net/w_1200,c_limit,f_auto,fl_lossy,q_auto/ws-artlogicwebsite0400/usr/images/exhibitions/main_image_override/51/collect-fair-2027-website-poster-7.png",
+      "lat": null,
+      "lng": null,
+      "price": {
+        "currency": null,
+        "is_free": false,
+        "max": null,
+        "min": null
+      },
+      "starts_at": "2027-02-24T00:00:00Z",
+      "tags": [],
+      "title": "Collect 2027: Beyond The Familiar: Somerset House, London",
+      "url": "https://charlesburnand.com/exhibitions/51-collect-2027-beyond-the-familiar-somerset-house-london/",
+      "venue_name": "Somerset House, London"
+    },
+    "id": "charlesburnand.com:51"
+  }
+]

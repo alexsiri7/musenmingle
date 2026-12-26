@@ -1,0 +1,1392 @@
+
+
+
+                        
+    <!DOCTYPE html>
+    <!-- Site by Artlogic - https://artlogic.net -->
+    <html lang="en">
+        <head>
+            <meta charset="utf-8">
+            <script>
+            /* Artlogic deterministic page-ready signal (see e2e/ + pageload perf notes).
+               Installs a default window.modulesReady that latches window.__artlogicReady,
+               adds a `modules-ready` class to <html>/<body>, and dispatches `artlogic:ready`
+               exactly once. Themes may still wrap window.modulesReady (prevReady pattern);
+               their wrapper chains through to this. All gallery JS loader paths converge on
+               window.modulesReady(); the legacy galleries.js now calls it after init too. */
+            (function () {
+                var prev = window.modulesReady;
+                window.modulesReady = function () {
+                    if (typeof prev === 'function') { try { prev(); } catch (e) {} }
+                    if (window.__artlogicReady) { return; }
+                    window.__artlogicReady = true;
+                    try { document.documentElement.className += ' modules-ready'; } catch (e) {}
+                    try { if (document.body) { document.body.className += ' modules-ready'; } } catch (e) {}
+                    try { document.dispatchEvent(new CustomEvent('artlogic:ready')); } catch (e) {}
+                };
+            })();
+            </script>
+            <title>Collect 2027: Beyond The Familiar | 24 - 28 February 2027 | Charles Burnand</title>
+        <meta property="og:site_name" content="Charles Burnand" />
+        <meta property="og:title" content="Collect 2027: Beyond The Familiar | 24 - 28 February 2027" />
+        <meta property="og:description" content="For Collect 2027, Charles Burnand Gallery presents Beyond the Familiar , bringing together six international artists whose works explore transformation through material and sculptural form. We encounter objects through a lifetime of accumulated associations. A chair, a cabinet, a vessel &ndash; each carries an understood identity, shaped by our experience..." />
+        <meta property="og:image" content="https://static-assets.artlogic.net/w_1200,h_630,c_fill,f_auto,fl_lossy,q_auto/ws-artlogicwebsite0400/usr/images/exhibitions/main_image_override/51/collect-fair-2027-website-poster-7.png" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="twitter:card" content="summary_large_image">
+        <meta property="twitter:url" content="https://charlesburnand.com/exhibitions/51-collect-2027-beyond-the-familiar-somerset-house-london/">
+        <meta property="twitter:title" content="Collect 2027: Beyond The Familiar | 24 - 28 February 2027">
+        <meta property="twitter:description" content="For Collect 2027, Charles Burnand Gallery presents Beyond the Familiar , bringing together six international artists whose works explore transformation through material and sculptural form. We encounter objects through a lifetime of accumulated associations. A chair, a cabinet, a vessel &ndash; each carries an understood identity, shaped by our experience...">
+        <meta property="twitter:text:description" content="For Collect 2027, Charles Burnand Gallery presents Beyond the Familiar , bringing together six international artists whose works explore transformation through material and sculptural form. We encounter objects through a lifetime of accumulated associations. A chair, a cabinet, a vessel &ndash; each carries an understood identity, shaped by our experience...">
+        <meta property="twitter:image" content="https://static-assets.artlogic.net/w_1200,h_630,c_fill,f_auto,fl_lossy,q_auto/ws-artlogicwebsite0400/usr/images/exhibitions/main_image_override/51/collect-fair-2027-website-poster-7.png">
+        <link rel="canonical" href="https://charlesburnand.com/exhibitions/51-collect-2027-beyond-the-familiar-somerset-house-london/" />
+        <meta name="google" content="notranslate" />
+            <meta name="description" content="For Collect 2027, Charles Burnand Gallery presents Beyond the Familiar , bringing together six international artists whose works explore transformation through material and sculptural form. We encounter objects through a lifetime of accumulated associations. A chair, a cabinet, a vessel &ndash; each carries an understood identity, shaped by our experience..." />
+            <meta name="publication_date" content="2018-04-27 13:50:01" />
+            <meta name="generator" content="Artlogic CMS - https://artlogic.net" />
+            
+            <meta name="accessibility_version" content="1.1"/>
+            
+            
+                <meta name="viewport" content="width=device-width, minimum-scale=0.5, initial-scale=1.0" />
+
+            
+
+<link rel="icon" href="/usr/images/preferences/1626443885.ico" type="image/x-icon" />
+<link rel="shortcut icon" href="/usr/images/preferences/1626443885.ico" type="image/x-icon" />
+
+<meta name="application-name" content="Charles Burnand"/>
+<meta name="msapplication-TileColor" content="#ffffff"/>
+            
+            <link rel="alternate" hreflang="en" href="https://charlesburnand.com/exhibitions/51-collect-2027-beyond-the-familiar-somerset-house-london/" />
+<link rel="alternate" hreflang="en" href="https://charlesburnand.com/exhibitions/51-collect-2027-beyond-the-familiar-somerset-house-london/" />
+            
+                <link rel="stylesheet" media="print" href="/lib/g/2.0/styles/print.css">
+                <link rel="stylesheet" media="print" href="/styles/print.css">
+
+            <script src="/lib/js/datadog-logs/datadog-logs.js" type="text/javascript"></script>
+<script>
+try {
+    function checkStatisticsCookiePreference() {
+        // Get the cookie_preferences item from localStorage
+        const cookiePreferences = localStorage.getItem('cookie_preferences');
+
+        // Check if the item exists
+        if (!cookiePreferences) {
+            console.log('No cookie_preferences found in localStorage');
+            return false;
+        }
+
+        // Parse the JSON string
+        const preferences = JSON.parse(cookiePreferences);
+
+        // Check if statistics is set to true
+        const statisticsEnabled = preferences?.statistics === true;
+
+        console.debug('Statistics enabled:', statisticsEnabled);
+        return statisticsEnabled;
+    }
+
+    // Usage
+    const hasStatistics = checkStatisticsCookiePreference();
+
+    if (hasStatistics) {
+        // --- Check for artlogic_id cookie ---
+        const artlogicIdSet = document.cookie
+            .split('; ')
+            .some(cookie => cookie.startsWith('artlogic_id='));
+
+        console.debug('artlogic_id cookie set:', artlogicIdSet);
+
+        if (artlogicIdSet) {
+            window.DD_LOGS && window.DD_LOGS.init({
+                // TODO add proxy?
+                clientToken: 'pub0866d56abaa16869f0d9bb4a3c7da950',
+                site: 'datadoghq.eu',
+                forwardConsoleLogs: ["error"],
+                forwardErrorsToLogs: true,
+                service: 'artlogiccms',
+                // version: '1.3.4',  // TODO implement versioning in future.
+                sessionSampleRate: 100,
+                trackSessionAcrossSubdomains: true
+            });
+
+                window.DD_LOGS && window.DD_LOGS.setGlobalContextProperty('site', 'artlogicwebsite0400'.toLowerCase())
+
+                window.DD_LOGS && window.DD_LOGS.setGlobalContextProperty('hostname', 'web-eu-026'.toLowerCase())
+
+            // report any missing JS files
+            window.addEventListener('error', function(event) {
+                // Filter out standard JS runtime execution errors
+                if (event.target && event.target.tagName === 'SCRIPT') {
+                    window.DD_LOGS && window.DD_LOGS.logger.error(
+                        'A script failed to load: ' + (event.target?.src || event.target?.href),
+                        {'script': (event.target?.src || event.target?.href)}
+                    )
+                }
+            }, true); // The 'true' flag activates the capturing phase
+        }
+    }
+} catch (error) {
+    console.error(error);
+}
+</script>
+
+            
+
+            <script>
+            (window.Promise && window.Array.prototype.find) || document.write('<script src="/lib/js/polyfill/polyfill_es6.min.js"><\/script>');
+            </script>
+
+
+            
+		<link data-context="helper" rel="stylesheet" type="text/css" href="/lib/webfonts/font-awesome/font-awesome-4.6.3/css/font-awesome.min.css?c=36732281e&v=96eb623&g=e9fa02b6ad0415622ddb57f98fb1376d"/>
+		<link data-context="helper" rel="stylesheet" type="text/css" href="/lib/archimedes/styles/archimedes-frontend-core.css?c=36732281e&v=96eb623&g=e9fa02b6ad0415622ddb57f98fb1376d"/>
+		<link data-context="helper" rel="stylesheet" type="text/css" href="/lib/archimedes/styles/accessibility.css?c=36732281e&v=96eb623&g=e9fa02b6ad0415622ddb57f98fb1376d"/>
+		<link data-context="helper" rel="stylesheet" type="text/css" href="/lib/jquery/3.7.1/plugins/jquery.archimedes-frontend-core-plugins-0.1.css?c=36732281e&v=96eb623&g=e9fa02b6ad0415622ddb57f98fb1376d"/>
+		<link data-context="helper" rel="stylesheet" type="text/css" href="/lib/jquery/3.7.1/plugins/fancybox-2.1.3/jquery.fancybox.css?c=36732281e&v=96eb623&g=e9fa02b6ad0415622ddb57f98fb1376d"/>
+		<link data-context="helper" rel="stylesheet" type="text/css" href="/lib/jquery/3.7.1/plugins/fancybox-2.1.3/jquery.fancybox.artlogic.css?c=36732281e&v=96eb623&g=e9fa02b6ad0415622ddb57f98fb1376d"/>
+		<link data-context="helper" rel="stylesheet" type="text/css" href="/lib/jquery/3.7.1/plugins/slick-1.8.1/slick.css?c=36732281e&v=96eb623&g=e9fa02b6ad0415622ddb57f98fb1376d"/>
+		<link data-context="helper" rel="stylesheet" type="text/css" href="/lib/jquery/plugins/nouislider/11.1.0/nouislider.min.css?c=36732281e&v=96eb623&g=e9fa02b6ad0415622ddb57f98fb1376d"/>
+		<link data-context="helper" rel="stylesheet" type="text/css" href="/lib/jquery/plugins/pageload/1.1/jquery.pageload.1.1.css?c=36732281e&v=96eb623&g=e9fa02b6ad0415622ddb57f98fb1376d"/>
+		<link data-context="helper" rel="stylesheet" type="text/css" href="/core/dynamic_base.css?c=36732281e&v=96eb623&g=e9fa02b6ad0415622ddb57f98fb1376d"/>
+		<link data-context="helper" rel="stylesheet" type="text/css" href="/core/dynamic_main.css?c=36732281e&v=96eb623&g=e9fa02b6ad0415622ddb57f98fb1376d"/>
+		<link data-context="helper" rel="stylesheet" type="text/css" href="/core/user_custom.css?c=36732281e&v=96eb623&g=e9fa02b6ad0415622ddb57f98fb1376d"/>
+		<link data-context="helper" rel="stylesheet" type="text/css" href="/core/dynamic_responsive.css?c=36732281e&v=96eb623&g=e9fa02b6ad0415622ddb57f98fb1376d"/>
+		<link data-context="helper" rel="stylesheet" type="text/css" href="/lib/webfonts/artlogic-site-icons/artlogic-site-icons-1.0/artlogic-site-icons.css?c=36732281e&v=96eb623&g=e9fa02b6ad0415622ddb57f98fb1376d"/>
+		<link data-context="helper" rel="stylesheet" type="text/css" href="/lib/jquery/plugins/plyr/3.5.10/plyr.css?c=36732281e&v=96eb623&g=e9fa02b6ad0415622ddb57f98fb1376d"/>
+<!-- add crtical css to improve performance -->
+		<script>window.ARTLOGIC_ASSET_SUFFIX="_ver_c36732281ev96eb623ge9fa02b6ad0415622ddb57f98fb1376d";</script>
+		<script data-context="helper"  src="/lib/g/2.0/scripts/import_helpers.js"></script>
+		<script data-context="helper"  src="/lib/jquery/3.7.1/jquery-3.7.1.min.js?c=36732281e&v=96eb623&g=e9fa02b6ad0415622ddb57f98fb1376d"></script>
+		<script data-context="helper" defer src="/lib/g/2.0/scripts/webpack_import_helpers.js?c=36732281e&v=96eb623&g=e9fa02b6ad0415622ddb57f98fb1376d"></script>
+		<script data-context="helper" defer src="/lib/jquery/3.7.1/plugins/jquery.compat.selector.js?c=36732281e&v=96eb623&g=e9fa02b6ad0415622ddb57f98fb1376d"></script>
+		<script data-context="helper" defer src="/lib/jquery/1.12.4/plugins/jquery.browser.min.js?c=36732281e&v=96eb623&g=e9fa02b6ad0415622ddb57f98fb1376d"></script>
+		<script data-context="helper" defer src="/lib/jquery/1.12.4/plugins/jquery.easing.min.js?c=36732281e&v=96eb623&g=e9fa02b6ad0415622ddb57f98fb1376d"></script>
+		<script data-context="helper" defer src="/lib/jquery/1.12.4/plugins/jquery.archimedes-frontend-core-plugins-0.1.js?c=36732281e&v=96eb623&g=e9fa02b6ad0415622ddb57f98fb1376d"></script>
+		<script data-context="helper" defer src="/lib/jquery/1.12.4/plugins/jquery.fitvids.js?c=36732281e&v=96eb623&g=e9fa02b6ad0415622ddb57f98fb1376d"></script>
+		<script data-context="helper" defer src="/core/dynamic.js?c=36732281e&v=96eb623&g=e9fa02b6ad0415622ddb57f98fb1376d"></script>
+		<script data-context="helper" defer src="/lib/archimedes/scripts/archimedes-frontend-core.js?c=36732281e&v=96eb623&g=e9fa02b6ad0415622ddb57f98fb1376d"></script>
+		<script data-context="helper" defer src="/lib/archimedes/scripts/archimedes-frontend-modules.js?c=36732281e&v=96eb623&g=e9fa02b6ad0415622ddb57f98fb1376d"></script>
+		<script data-context="helper" type="module"  traceurOptions="--async-functions" src="/lib/g/2.0/scripts/galleries_js_loader__mjs.js?c=36732281e&v=96eb623&g=e9fa02b6ad0415622ddb57f98fb1376d"></script>
+		<script data-context="helper" defer src="/lib/g/2.0/scripts/feature_panels.js?c=36732281e&v=96eb623&g=e9fa02b6ad0415622ddb57f98fb1376d"></script>
+		<script data-context="helper" defer src="/lib/g/themes/aperture/2.0/scripts/script.js?c=36732281e&v=96eb623&g=e9fa02b6ad0415622ddb57f98fb1376d"></script>
+		<script data-context="helper" defer src="/lib/archimedes/scripts/recaptcha.js?c=36732281e&v=96eb623&g=e9fa02b6ad0415622ddb57f98fb1376d"></script>
+            
+            
+                
+
+
+    <script>
+        function get_cookie_preference(category) {
+            result = false;
+            try {
+                var cookie_preferences = localStorage.getItem('cookie_preferences') || "";
+                if (cookie_preferences) {
+                    cookie_preferences = JSON.parse(cookie_preferences);
+                    if (cookie_preferences.date) {
+                        var expires_on = new Date(cookie_preferences.date);
+                        expires_on.setDate(expires_on.getDate() + 365);
+                        console.log('cookie preferences expire on', expires_on.toISOString());
+                        var valid = expires_on > new Date();
+                        if (valid && cookie_preferences.hasOwnProperty(category) && cookie_preferences[category]) {
+                            result = true;
+                        }
+                    }
+                }
+            }
+            catch(e) {
+                console.warn('get_cookie_preference() failed');
+                return result;
+            }
+            return result;
+        }
+
+        window.google_analytics_init = function(page){
+            var collectConsent = true;
+            var useConsentMode = false;
+            var analyticsProperties = ['G-P7LY272KCS', 'GT-WKPP6GR', 'UA-201047395-30'];
+            var analyticsCookieType = 'statistics';
+            var disableGa = false;
+            var sendToArtlogic = true;
+            var artlogicProperties = {
+                'UA': 'UA-157296318-1',
+                'GA': 'G-GLQ6WNJKR5',
+            };
+
+            analyticsProperties = analyticsProperties.concat(Object.values(artlogicProperties));
+
+            var uaAnalyticsProperties = analyticsProperties.filter((p) => p.startsWith('UA-'));
+            var ga4AnalyticsProperties = analyticsProperties.filter((p) => p.startsWith('G-')).concat(analyticsProperties.filter((p) => p.startsWith('AW-')));
+
+            if (collectConsent) {
+                disableGa = !get_cookie_preference(analyticsCookieType);
+
+                for (var i=0; i < analyticsProperties.length; i++){
+                    var key = 'ga-disable-' + analyticsProperties[i];
+
+                    window[key] = disableGa;
+                }
+
+                if (disableGa) {
+                    if (document.cookie.length) {
+                        var cookieList = document.cookie.split(/; */);
+
+                        for (var i=0; i < cookieList.length; i++) {
+                            var splitCookie = cookieList[i].split('='); //this.split('=');
+
+                            if (splitCookie[0].indexOf('_ga') == 0 || splitCookie[0].indexOf('_gid') == 0 || splitCookie[0].indexOf('__utm') == 0) {
+                                //h.deleteCookie(splitCookie[0]);
+                                var domain = location.hostname;
+                                var cookie_name = splitCookie[0];
+                                document.cookie =
+                                    cookie_name + "=" + ";path=/;domain="+domain+";expires=Thu, 01 Jan 1970 00:00:01 GMT";
+                                // now delete the version without a subdomain
+                                domain = domain.split('.');
+                                domain.shift();
+                                domain = domain.join('.');
+                                document.cookie =
+                                    cookie_name + "=" + ";path=/;domain="+domain+";expires=Thu, 01 Jan 1970 00:00:01 GMT";
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (uaAnalyticsProperties.length) {
+                (function(i,s,o,g,r,a,m){i['GoogleAnalyticsObject']=r;i[r]=i[r]||function(){
+                (i[r].q=i[r].q||[]).push(arguments)},i[r].l=1*new Date();a=s.createElement(o),
+                m=s.getElementsByTagName(o)[0];a.async=1;a.src=g;m.parentNode.insertBefore(a,m)
+                })(window,document,'script','//www.google-analytics.com/analytics.js','ga');
+
+
+                if (!disableGa) {
+                    var anonymizeIps = false;
+
+                    for (var i=0; i < uaAnalyticsProperties.length; i++) {
+                        var propertyKey = '';
+
+                        if (i > 0) {
+                            propertyKey = 'tracker' + String(i + 1);
+                        }
+
+                        var createArgs = [
+                            'create',
+                            uaAnalyticsProperties[i],
+                            'auto',
+                        ];
+
+                        if (propertyKey) {
+                            createArgs.push({'name': propertyKey});
+                        }
+
+                        ga.apply(null, createArgs);
+
+                        if (anonymizeIps) {
+                            ga('set', 'anonymizeIp', true);
+                        }
+
+                        var pageViewArgs = [
+                            propertyKey ? propertyKey + '.send' : 'send',
+                            'pageview'
+                        ]
+
+                        if (page) {
+                            pageViewArgs.push(page)
+                        }
+
+                        ga.apply(null, pageViewArgs);
+                    }
+
+                    if (sendToArtlogic) {
+                        ga('create', 'UA-157296318-1', 'auto', {'name': 'artlogic_tracker'});
+
+                        if (anonymizeIps) {
+                            ga('set', 'anonymizeIp', true);
+                        }
+
+                        var pageViewArgs = [
+                            'artlogic_tracker.send',
+                            'pageview'
+                        ]
+
+                        if (page) {
+                            pageViewArgs.push(page)
+                        }
+
+                        ga.apply(null, pageViewArgs);
+                    }
+                }
+            }
+
+            if (ga4AnalyticsProperties.length) {
+                if (!disableGa || useConsentMode) {
+                    (function(d, script) {
+                        script = d.createElement('script');
+                        script.type = 'text/javascript';
+                        script.async = true;
+                        script.src = 'https://www.googletagmanager.com/gtag/js?id=' + ga4AnalyticsProperties[0];
+                        d.getElementsByTagName('head')[0].appendChild(script);
+                    }(document));
+
+                    window.dataLayer = window.dataLayer || [];
+                    window.gtag = function (){dataLayer.push(arguments);}
+                    window.gtag('js', new Date());
+
+                    if (useConsentMode) {
+                        gtag('consent', 'default', {
+                            'ad_storage': 'denied',
+                            'analytics_storage': 'denied',
+                            'functionality_storage': 'denied',
+                            'personalization_storage': 'denied',
+                            'security': 'denied',
+                        });
+
+                        if (disableGa) {
+                            // If this has previously been granted, it will need set back to denied (ie on cookie change)
+                            gtag('consent', 'update', {
+                                'analytics_storage': 'denied',
+                            });
+                        } else {
+                            gtag('consent', 'update', {
+                                'analytics_storage': 'granted',
+                            });
+                        }
+                    }
+
+                    for (var i=0; i < ga4AnalyticsProperties.length; i++) {
+                        window.gtag('config', ga4AnalyticsProperties[i]);
+                    }
+
+                }
+            }
+        }
+
+        var waitForPageLoad = true;
+
+        if (waitForPageLoad) {
+            window.addEventListener('load', function() {
+                window.google_analytics_init();
+                window.archimedes.archimedes_core.analytics.init();
+            });
+        } else {
+            window.google_analytics_init();
+        }
+    </script>
+
+            
+                <meta name="p:domain_verify" content="7f966f6ddd07da485e9641cc736009a7"/>
+            
+
+        </head>
+        
+        
+        
+        <body class="section-exhibitions page-exhibitions site-responsive responsive-top-size-1023 responsive-nav-slide-nav responsive-nav-side-position-fullscreen responsive-layout-forced-lists responsive-layout-forced-image-lists responsive-layout-forced-tile-lists analytics-track-all-links site-lib-version-2-0 scroll_sub_nav_enabled responsive_src_image_sizing hero_heading_title_position_overlay page-param-51-collect-2027-beyond-the-familiar-somerset-house-london page-param-id-51 page-param-type-exhibition_id  layout-fixed-header site-type-template pageload-ajax-navigation-active layout-animation-enabled layout-lazyload-enabled" data-viewport-width="1024" data-site-name="artlogicwebsite0400" data-connected-db-name="charlesburnand" data-pathname="/exhibitions/51-collect-2027-beyond-the-familiar-somerset-house-london/"
+>
+            <script>document.getElementsByTagName('body')[0].className+=' browser-js-enabled';</script>
+            
+
+
+            
+            
+
+
+
+
+
+
+        <div id="responsive_slide_nav_content_wrapper">
+
+    <div id="container">
+
+        
+    
+
+
+    <div class="header-fixed-wrapper">
+    <header id="header" class="clearwithin header_fixed header_transparent header_hide_border   header_layout_left">
+        <div class="inner clearwithin">
+
+                <div id="logo_print" class="printonly"><a href="/"><img src="https://static-assets.artlogic.net/c_limit,f_auto,fl_lossy,q_auto/ws-artlogicwebsite0400/usr/images/preferences/charles-burnand-logo_horizontal_536p.png" alt="Charles Burnand company logo"/></a></div>
+
+
+
+<div id="logo" class=" user-custom-logo-image auto_brightness_disabled"><a href="/">Charles Burnand</a><span class="logo-variant-light"></span><span class="logo-variant-dark"></span></div>
+
+
+            
+                <div id="skiplink-container">
+                    <div>
+                        <a href="#main_content" class="skiplink">Skip to main content</a>
+                    </div>
+                </div>
+            
+        
+            <div class="header-ui-wrapper">
+
+                    <div id="responsive_slide_nav_wrapper" class="mobile_menu_align_center" data-nav-items-animation-delay>
+                        <div id="responsive_slide_nav_wrapper_inner" data-responsive-top-size=1023>
+                        
+                            <nav id="top_nav" aria-label="Main site" class="navigation noprint clearwithin">
+                                
+<div id="top_nav_reveal" class="hidden"><ul><li><a href="#" role="button" aria-label="Close">Menu</a></li></ul></div>
+
+        <ul class="topnav">
+		<li class="topnav-filepath-artists topnav-label-artists topnav-id-11"><a href="/artists/" aria-label="Link to Charles Burnand Artists page">Artists</a></li>
+		<li class="topnav-filepath-artworks topnav-label-works topnav-id-12"><a href="/artworks/" aria-label="Link to Charles Burnand works page">works</a></li>
+		<li class="topnav-filepath-exhibitions topnav-label-exhibitions-fairs topnav-id-13 active"><a href="/exhibitions/" aria-label="Link to Charles Burnand Exhibitions & Fairs page (current nav item)">Exhibitions & Fairs</a></li>
+		<li class="topnav-filepath-about topnav-label-about topnav-id-23"><a href="/about/" aria-label="Link to Charles Burnand About page">About</a></li>
+		<li class="topnav-filepath-contact topnav-label-contact topnav-id-20"><a href="/contact/" aria-label="Link to Charles Burnand Contact page">Contact</a></li>
+		<li class="topnav-filepath-careers topnav-label-careers topnav-id-32 last"><a href="/careers/" aria-label="Link to Charles Burnand Careers page">Careers</a></li>
+	</ul>
+
+
+                                
+                                
+
+
+
+                                
+                            </nav>
+                        
+                        </div>
+                    </div>
+                
+
+                <div class="header-icons-wrapper ">
+                    
+                    
+
+
+                    
+     
+                        <div id="slide_nav_reveal" tabindex="0" role="button">Menu</div>
+                </div>
+                
+                
+
+                
+
+
+
+                
+
+                
+            </div>
+        </div>
+        
+
+
+
+    </header>
+    </div>
+
+
+
+        
+
+        <div id="main_content" role="main" class="clearwithin">
+            <!--contentstart-->
+            
+
+
+
+
+
+
+
+
+
+
+    <div class="exhibition">
+        
+
+
+
+
+
+
+<div class="subsection-exhibition-detail-page subsection-wrapper record-page-content-combined record-content-group-images-override record-content-content record-content-selected-artists record-content-has-section-overview record-content-has-section-works record-content-has-section-artist_page  " 
+     data-search-record-type="exhibitions" data-search-record-id="51">
+
+
+    
+
+
+        <div class="exhibition-header heading_wrapper clearwithin ">
+            
+        <a href="/exhibitions/51-collect-2027-beyond-the-familiar-somerset-house-london/" >
+                <h1 class="has_subtitle"><span class="h1_heading">Collect 2027: Beyond The Familiar</span><span class="separator">: </span> <span class="h1_subtitle">Somerset House, London</span></h1>
+            </a>
+
+            
+            
+                <div id="exhibition-status-forthcoming" class="hidden">
+                    Forthcoming exhibition
+                </div>
+
+                <div class="subtitle has_subnav">
+
+                    <span class="subtitle_date">24 - 28 February 2027</span>
+
+
+                </div>
+
+                
+
+
+
+
+        <div id="sub_nav" class="navigation  noprint clearafter clearwithin" role="navigation" aria-label="Exhibition subnavigation">
+            <ul>
+                
+                    
+
+                        
+                        <li id="sub-item-overview" class="first">
+                                    
+                                    <a href="#" role="button" data-subsection-type="overview" >
+                                        Overview
+                                    </a>
+                        </li>
+                    
+                    
+
+                        
+                        <li id="sub-item-works" class="">
+                                    
+                                    <a href="#" role="button" data-subsection-type="works" >
+                                        Works
+                                    </a>
+                        </li>
+                    
+            </ul>
+        </div>
+
+                
+
+
+
+
+
+
+        </div>
+
+
+    
+
+
+    <div id="content" class="content_alt clearwithin">
+
+
+
+            <div class="scroll_section_container scroll_section_hide_first_heading">
+                
+                    
+
+                        <section id="scroll_section_overview"
+                                 class="scroll_section scroll_section_overview"
+                                 data-subsection-type="overview"
+                                 tabindex=-1 aria-label="Overview">
+                                <div class="scroll_section_header">
+                                    <div class="subheading" role="heading" aria-level="2">
+                                        <span>Overview</span></div>
+                                </div>
+                            
+
+
+<div class="subsection-overview ">
+    
+
+    <div   class="sidebar clearwithin">
+        
+
+
+
+
+            
+            <div class="image restricted-image-container lazyload_disable_min_height image-is-cropped " data-width="1080" data-height="1080">
+                    <span class="object-fit-container"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" class="object-fit-cover"  data-responsive-src="{'750': 'https://static-assets.artlogic.net/w_750,c_limit,f_auto,fl_lossy,q_auto/ws-artlogicwebsite0400/usr/images/exhibitions/group_images_override/51/collect-fair-2027-website-poster-7.png', '850': 'https://static-assets.artlogic.net/w_850,c_limit,f_auto,fl_lossy,q_auto/ws-artlogicwebsite0400/usr/images/exhibitions/group_images_override/51/collect-fair-2027-website-poster-7.png', '2400': 'https://static-assets.artlogic.net/w_2400,c_limit,f_auto,fl_lossy,q_auto/ws-artlogicwebsite0400/usr/images/exhibitions/group_images_override/51/collect-fair-2027-website-poster-7.png', '1600': 'https://static-assets.artlogic.net/w_1600,c_limit,f_auto,fl_lossy,q_auto/ws-artlogicwebsite0400/usr/images/exhibitions/group_images_override/51/collect-fair-2027-website-poster-7.png', '1200': 'https://static-assets.artlogic.net/w_1200,c_limit,f_auto,fl_lossy,q_auto/ws-artlogicwebsite0400/usr/images/exhibitions/group_images_override/51/collect-fair-2027-website-poster-7.png', '345': 'https://static-assets.artlogic.net/w_345,c_limit,f_auto,fl_lossy,q_auto/ws-artlogicwebsite0400/usr/images/exhibitions/group_images_override/51/collect-fair-2027-website-poster-7.png', '470': 'https://static-assets.artlogic.net/w_470,c_limit,f_auto,fl_lossy,q_auto/ws-artlogicwebsite0400/usr/images/exhibitions/group_images_override/51/collect-fair-2027-website-poster-7.png', '3000': 'https://static-assets.artlogic.net/w_3000,c_limit,f_auto,fl_lossy,q_auto/ws-artlogicwebsite0400/usr/images/exhibitions/group_images_override/51/collect-fair-2027-website-poster-7.png', '650': 'https://static-assets.artlogic.net/w_650,c_limit,f_auto,fl_lossy,q_auto/ws-artlogicwebsite0400/usr/images/exhibitions/group_images_override/51/collect-fair-2027-website-poster-7.png', '2600': 'https://static-assets.artlogic.net/w_2600,c_limit,f_auto,fl_lossy,q_auto/ws-artlogicwebsite0400/usr/images/exhibitions/group_images_override/51/collect-fair-2027-website-poster-7.png', '2800': 'https://static-assets.artlogic.net/w_2800,c_limit,f_auto,fl_lossy,q_auto/ws-artlogicwebsite0400/usr/images/exhibitions/group_images_override/51/collect-fair-2027-website-poster-7.png', '1400': 'https://static-assets.artlogic.net/w_1400,c_limit,f_auto,fl_lossy,q_auto/ws-artlogicwebsite0400/usr/images/exhibitions/group_images_override/51/collect-fair-2027-website-poster-7.png', '1000': 'https://static-assets.artlogic.net/w_1000,c_limit,f_auto,fl_lossy,q_auto/ws-artlogicwebsite0400/usr/images/exhibitions/group_images_override/51/collect-fair-2027-website-poster-7.png'}"  data-src="https://static-assets.artlogic.net/w_800,h_800,c_limit,f_auto,fl_lossy,q_auto/ws-artlogicwebsite0400/usr/images/exhibitions/group_images_override/51/collect-fair-2027-website-poster-7.png" alt="Collect 2027: Beyond The Familiar, Somerset House, London"  /></span>
+            </div>
+            <div class="divider"></div>
+
+
+
+    </div><!-- end of #sidebar -->
+
+
+    <div  class="prose content_module clearwithin">
+
+            <div class="description">
+                <p><span>For Collect 2027, Charles Burnand Gallery presents&nbsp;</span><em><span>Beyond the Familiar</span></em><span>, bringing together six international artists whose works explore transformation through material and sculptural form.</span></p>
+<p>&nbsp;</p>
+<p><span>We encounter objects through a lifetime of accumulated associations. A chair, a cabinet, a vessel &ndash; each carries an understood identity, shaped by our experience of the world. But what happens when the familiar becomes a means of exploring that which is less easily understood?</span></p>
+<p>&nbsp;</p>
+<p><span>At the centre of the presentation, Jan Waterston&rsquo;s </span><em><span>Strata Sibling</span></em><span> and </span><em><span>Strata Chair</span></em><span> translate the inner terrain of the self into functional form, their layered and eroded surfaces evoking geological and biological processes. Carved from ash and finished in rich ombr&eacute; tones, </span><em><span>Strata Sibling</span></em><span> balances a monolithic presence with the fluidity of its contoured exterior.</span></p>
+<p>&nbsp;</p>
+<p><span>In Robyn Neild&rsquo;s&nbsp;</span><em><span>Architecture of Bloom</span></em><span>, the architectural order of a bench is overtaken by a proliferation of bronze hyacinths, transforming a familiar furniture typology into an object of contemplation. Kyeok Kim&rsquo;s </span><em><span>Second Surface</span></em><span> series explores the evolving relationship between memory and identity through the coexistence of contrasting material qualities.</span></p>
+<p>&nbsp;</p>
+<p><span>A biomorphic sensibility extends throughout the presentation, finding expression in forms that evoke growth, erosion and regeneration, alongside more architectural and geological structures.</span></p>
+<p>&nbsp;</p>
+<p><em><span>Beyond the Familiar</span></em><span> considers how the recognisable can become a means of articulating the intangible, revealing the capacity of objects to embody ideas that extend far beyond their conventional identities.</span></p>
+<p>&nbsp;</p>
+<p><strong><span>Featuring</span></strong><br><span>Jan Waterston, Robyn Neild, Kyeok Kim, Jungin Lee, Yaerin Pyun and Heechan Kim.</span></p>
+<p>&nbsp;</p>
+<p><strong><span>Somerset House, London</span></strong><br><span>VIP Previews 24&ndash;25 February 2027</span><br><span>Public Days 26&ndash;28 February 2027</span></p>
+            </div>
+
+
+
+
+
+
+        
+        
+            <div id="popup_links not-prose">
+                        
+
+
+
+    <script>
+        var addthis_config = {
+            data_track_addressbar: false,
+            services_exclude: 'print, gmail, stumbleupon, more, google',
+            ui_click: true, data_ga_tracker: 'UA-201047395-30, G-P7LY272KCS',
+            data_ga_property: 'UA-201047395-30, G-P7LY272KCS',
+            data_ga_social: true,
+            ui_use_css: true,
+            data_use_cookies_ondomain: false,
+            data_use_cookies: false
+        };
+
+    </script>
+    <div class="social_sharing_wrap not-prose clearwithin">
+
+
+        
+
+        
+
+        <div class="link share_link popup_vertical_link  retain_dropdown_dom_position" data-link-type="share_link">
+            <a href="#" role="button" aria-haspopup="true" aria-expanded="false">Share</a>
+
+                
+                <div id="social_sharing" class="social_sharing popup_links_parent">
+                <div id="relative_social_sharing" class="relative_social_sharing">
+                <div id="social_sharing_links" class="social_sharing_links popup_vertical dropdown_closed addthis_toolbox popup_links">
+                        <ul>
+                        
+                            
+                                <li class="social_links_item">
+                                    <a href="https://www.facebook.com/sharer.php?u=http://charlesburnand.com/exhibitions/51-collect-2027-beyond-the-familiar-somerset-house-london/" target="_blank" class="addthis_button_facebook">
+                                        <span class="add_this_social_media_icon facebook"></span>Facebook
+                                    </a>
+                                </li>
+                            
+                                <li class="social_links_item">
+                                    <a href="https://x.com/share?url=http://charlesburnand.com/exhibitions/51-collect-2027-beyond-the-familiar-somerset-house-london/" target="_blank" class="addthis_button_x">
+                                        <span class="add_this_social_media_icon x"></span>X
+                                    </a>
+                                </li>
+                            
+                                <li class="social_links_item">
+                                    <a href="https://www.pinterest.com/pin/create/button/?url=https%3A//charlesburnand.com/exhibitions/51-collect-2027-beyond-the-familiar-somerset-house-london/&media=https%3A//static-assets.artlogic.net/w_1200%2Ch_630%2Cc_fill%2Cf_auto%2Cfl_lossy%2Cq_auto/ws-artlogicwebsite0400/usr/images/exhibitions/main_image_override/51/collect-fair-2027-website-poster-7.png&description=Collect%202027%3A%20Beyond%20The%20Familiar%20%7C%2024%20-%2028%20February%202027" target="_blank" class="addthis_button_pinterest_share">
+                                        <span class="add_this_social_media_icon pinterest"></span>Pinterest
+                                    </a>
+                                </li>
+                            
+                                <li class="social_links_item">
+                                    <a href="https://www.tumblr.com/share/link?url=http://charlesburnand.com/exhibitions/51-collect-2027-beyond-the-familiar-somerset-house-london/" target="_blank" class="addthis_button_tumblr">
+                                        <span class="add_this_social_media_icon tumblr"></span>Tumblr
+                                    </a>
+                                </li>
+                            
+                                <li class="social_links_item">
+                                    <a href="mailto:?subject=Collect%202027%3A%20Beyond%20The%20Familiar%20%7C%2024%20-%2028%20February%202027&body= http://charlesburnand.com/exhibitions/51-collect-2027-beyond-the-familiar-somerset-house-london/" target="_blank" class="addthis_button_email">
+                                        <span class="add_this_social_media_icon email"></span>Email
+                                    </a>
+                                </li>
+                        </ul>
+                </div>
+                </div>
+                </div>
+                
+        
+
+        </div>
+
+
+
+    </div>
+
+                
+            </div>
+
+
+
+    </div>
+</div>
+
+                        </section>
+                    
+
+                        <section id="scroll_section_works"
+                                 class="scroll_section scroll_section_works"
+                                 data-subsection-type="works"
+                                 tabindex=-1 aria-label="Works">
+                                <div class="scroll_section_header">
+                                    <div class="subheading" role="heading" aria-level="2">
+                                        <span>Works</span></div>
+                                </div>
+                            
+
+    <div class="subsection-works">
+
+
+
+                    
+
+
+                        
+                        
+
+
+
+
+
+    <div class="records_list image_list gd_no_of_columns_3 grid_dynamic_layout_exhibitions_works image_grid clearwithin">
+        <ul class="clearwithin">
+                
+
+                <li class=" item"   data-record-type="artworks">
+
+                            <a href="/exhibitions/51/works/artworks-10052-jan-waterston-strata-sibling-2026/">
+
+
+                            <span class="image">
+                                <span style="" class="">
+
+                                <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"  data-responsive-src="{'750': 'https://static-assets.artlogic.net/w_750,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/5469ed78b40fa7ad1088ed2888034629j/charlesburnand-jan-waterston-strata-sibling-2026.jpg', '850': 'https://static-assets.artlogic.net/w_850,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/5469ed78b40fa7ad1088ed2888034629j/charlesburnand-jan-waterston-strata-sibling-2026.jpg', '650': 'https://static-assets.artlogic.net/w_650,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/5469ed78b40fa7ad1088ed2888034629j/charlesburnand-jan-waterston-strata-sibling-2026.jpg', '1600': 'https://static-assets.artlogic.net/w_1600,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/5469ed78b40fa7ad1088ed2888034629j/charlesburnand-jan-waterston-strata-sibling-2026.jpg', '1200': 'https://static-assets.artlogic.net/w_1200,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/5469ed78b40fa7ad1088ed2888034629j/charlesburnand-jan-waterston-strata-sibling-2026.jpg', '345': 'https://static-assets.artlogic.net/w_345,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/5469ed78b40fa7ad1088ed2888034629j/charlesburnand-jan-waterston-strata-sibling-2026.jpg', '470': 'https://static-assets.artlogic.net/w_470,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/5469ed78b40fa7ad1088ed2888034629j/charlesburnand-jan-waterston-strata-sibling-2026.jpg', '3000': 'https://static-assets.artlogic.net/w_3000,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/5469ed78b40fa7ad1088ed2888034629j/charlesburnand-jan-waterston-strata-sibling-2026.jpg', '2400': 'https://static-assets.artlogic.net/w_2400,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/5469ed78b40fa7ad1088ed2888034629j/charlesburnand-jan-waterston-strata-sibling-2026.jpg', '2600': 'https://static-assets.artlogic.net/w_2600,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/5469ed78b40fa7ad1088ed2888034629j/charlesburnand-jan-waterston-strata-sibling-2026.jpg', '2800': 'https://static-assets.artlogic.net/w_2800,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/5469ed78b40fa7ad1088ed2888034629j/charlesburnand-jan-waterston-strata-sibling-2026.jpg', '1400': 'https://static-assets.artlogic.net/w_1400,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/5469ed78b40fa7ad1088ed2888034629j/charlesburnand-jan-waterston-strata-sibling-2026.jpg', '1000': 'https://static-assets.artlogic.net/w_1000,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/5469ed78b40fa7ad1088ed2888034629j/charlesburnand-jan-waterston-strata-sibling-2026.jpg'}"  data-src="https://static-assets.artlogic.net/w_600,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/5469ed78b40fa7ad1088ed2888034629j/charlesburnand-jan-waterston-strata-sibling-2026.jpg" alt="Strata Sibling, 2026 Jan Waterston"  />
+                                </span>
+                            </span>
+
+
+                            <div class="content">
+                                    <div class="title_and_year"><span class="title_and_year_title">Strata Sibling</span><span class="comma">, </span><span class="title_and_year_year">2026</span></div><div class="artist">Jan Waterston</div>
+                            </div>
+
+                            </a>
+                    <div class="fancybox-caption hidden">
+                        
+                    </div>
+                </li>
+                
+
+                <li class=" item"  data-has-description  data-record-type="artworks">
+
+                            <a href="/exhibitions/51/works/artworks-9997-jan-waterston-strata-chair-2025/">
+
+
+                            <span class="image">
+                                <span style="" class="">
+
+                                <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"  data-responsive-src="{'750': 'https://static-assets.artlogic.net/w_750,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/04fc68aaba8f80c4b302db2f3d3eb5fej/charlesburnand-jan-waterston-strata-chair-2025.jpg', '850': 'https://static-assets.artlogic.net/w_850,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/04fc68aaba8f80c4b302db2f3d3eb5fej/charlesburnand-jan-waterston-strata-chair-2025.jpg', '650': 'https://static-assets.artlogic.net/w_650,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/04fc68aaba8f80c4b302db2f3d3eb5fej/charlesburnand-jan-waterston-strata-chair-2025.jpg', '1600': 'https://static-assets.artlogic.net/w_1600,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/04fc68aaba8f80c4b302db2f3d3eb5fej/charlesburnand-jan-waterston-strata-chair-2025.jpg', '1200': 'https://static-assets.artlogic.net/w_1200,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/04fc68aaba8f80c4b302db2f3d3eb5fej/charlesburnand-jan-waterston-strata-chair-2025.jpg', '345': 'https://static-assets.artlogic.net/w_345,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/04fc68aaba8f80c4b302db2f3d3eb5fej/charlesburnand-jan-waterston-strata-chair-2025.jpg', '470': 'https://static-assets.artlogic.net/w_470,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/04fc68aaba8f80c4b302db2f3d3eb5fej/charlesburnand-jan-waterston-strata-chair-2025.jpg', '3000': 'https://static-assets.artlogic.net/w_3000,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/04fc68aaba8f80c4b302db2f3d3eb5fej/charlesburnand-jan-waterston-strata-chair-2025.jpg', '2400': 'https://static-assets.artlogic.net/w_2400,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/04fc68aaba8f80c4b302db2f3d3eb5fej/charlesburnand-jan-waterston-strata-chair-2025.jpg', '2600': 'https://static-assets.artlogic.net/w_2600,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/04fc68aaba8f80c4b302db2f3d3eb5fej/charlesburnand-jan-waterston-strata-chair-2025.jpg', '2800': 'https://static-assets.artlogic.net/w_2800,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/04fc68aaba8f80c4b302db2f3d3eb5fej/charlesburnand-jan-waterston-strata-chair-2025.jpg', '1400': 'https://static-assets.artlogic.net/w_1400,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/04fc68aaba8f80c4b302db2f3d3eb5fej/charlesburnand-jan-waterston-strata-chair-2025.jpg', '1000': 'https://static-assets.artlogic.net/w_1000,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/04fc68aaba8f80c4b302db2f3d3eb5fej/charlesburnand-jan-waterston-strata-chair-2025.jpg'}"  data-src="https://static-assets.artlogic.net/w_600,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/04fc68aaba8f80c4b302db2f3d3eb5fej/charlesburnand-jan-waterston-strata-chair-2025.jpg" alt="Strata Chair, 2025 Jan Waterston"  />
+                                </span>
+                            </span>
+
+
+                            <div class="content">
+                                    <div class="title_and_year"><span class="title_and_year_title">Strata Chair</span><span class="comma">, </span><span class="title_and_year_year">2025</span></div><div class="artist">Jan Waterston</div>
+                            </div>
+
+                            </a>
+                    <div class="fancybox-caption hidden">
+                        
+                    </div>
+                </li>
+                
+
+                <li class=" item"  data-has-description  data-record-type="artworks">
+
+                            <a href="/exhibitions/51/works/artworks-10146-robyn-neild-architecture-of-bloom-2026/">
+
+
+                            <span class="image">
+                                <span style="" class="">
+
+                                <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"  data-responsive-src="{'750': 'https://static-assets.artlogic.net/w_750,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/2c4452c89080ca9784158210f0f1f30ej/charlesburnand-robyn-neild-architecture-of-bloom-2026.jpg', '850': 'https://static-assets.artlogic.net/w_850,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/2c4452c89080ca9784158210f0f1f30ej/charlesburnand-robyn-neild-architecture-of-bloom-2026.jpg', '650': 'https://static-assets.artlogic.net/w_650,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/2c4452c89080ca9784158210f0f1f30ej/charlesburnand-robyn-neild-architecture-of-bloom-2026.jpg', '1600': 'https://static-assets.artlogic.net/w_1600,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/2c4452c89080ca9784158210f0f1f30ej/charlesburnand-robyn-neild-architecture-of-bloom-2026.jpg', '1200': 'https://static-assets.artlogic.net/w_1200,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/2c4452c89080ca9784158210f0f1f30ej/charlesburnand-robyn-neild-architecture-of-bloom-2026.jpg', '345': 'https://static-assets.artlogic.net/w_345,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/2c4452c89080ca9784158210f0f1f30ej/charlesburnand-robyn-neild-architecture-of-bloom-2026.jpg', '470': 'https://static-assets.artlogic.net/w_470,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/2c4452c89080ca9784158210f0f1f30ej/charlesburnand-robyn-neild-architecture-of-bloom-2026.jpg', '3000': 'https://static-assets.artlogic.net/w_3000,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/2c4452c89080ca9784158210f0f1f30ej/charlesburnand-robyn-neild-architecture-of-bloom-2026.jpg', '2400': 'https://static-assets.artlogic.net/w_2400,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/2c4452c89080ca9784158210f0f1f30ej/charlesburnand-robyn-neild-architecture-of-bloom-2026.jpg', '2600': 'https://static-assets.artlogic.net/w_2600,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/2c4452c89080ca9784158210f0f1f30ej/charlesburnand-robyn-neild-architecture-of-bloom-2026.jpg', '2800': 'https://static-assets.artlogic.net/w_2800,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/2c4452c89080ca9784158210f0f1f30ej/charlesburnand-robyn-neild-architecture-of-bloom-2026.jpg', '1400': 'https://static-assets.artlogic.net/w_1400,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/2c4452c89080ca9784158210f0f1f30ej/charlesburnand-robyn-neild-architecture-of-bloom-2026.jpg', '1000': 'https://static-assets.artlogic.net/w_1000,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/2c4452c89080ca9784158210f0f1f30ej/charlesburnand-robyn-neild-architecture-of-bloom-2026.jpg'}"  data-src="https://static-assets.artlogic.net/w_600,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/2c4452c89080ca9784158210f0f1f30ej/charlesburnand-robyn-neild-architecture-of-bloom-2026.jpg" alt="Architecture of Bloom, 2026 Robyn Neild"  />
+                                </span>
+                            </span>
+
+
+                            <div class="content">
+                                    <div class="title_and_year"><span class="title_and_year_title">Architecture of Bloom</span><span class="comma">, </span><span class="title_and_year_year">2026</span></div><div class="artist">Robyn Neild</div>
+                            </div>
+
+                            </a>
+                    <div class="fancybox-caption hidden">
+                        
+                    </div>
+                </li>
+                
+
+                <li class=" item"  data-has-description  data-record-type="artworks">
+
+                            <a href="/exhibitions/51/works/artworks-10189-kyeok-kim-second-surface-ob-10-2026/">
+
+
+                            <span class="image">
+                                <span style="" class="">
+
+                                <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"  data-responsive-src="{'750': 'https://static-assets.artlogic.net/w_750,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/ca6dd3795c3d5028adb2bd44616eb33aj/charlesburnand-kyeok-kim-second-surface-ob-10-2026.jpg', '850': 'https://static-assets.artlogic.net/w_850,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/ca6dd3795c3d5028adb2bd44616eb33aj/charlesburnand-kyeok-kim-second-surface-ob-10-2026.jpg', '650': 'https://static-assets.artlogic.net/w_650,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/ca6dd3795c3d5028adb2bd44616eb33aj/charlesburnand-kyeok-kim-second-surface-ob-10-2026.jpg', '1600': 'https://static-assets.artlogic.net/w_1600,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/ca6dd3795c3d5028adb2bd44616eb33aj/charlesburnand-kyeok-kim-second-surface-ob-10-2026.jpg', '1200': 'https://static-assets.artlogic.net/w_1200,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/ca6dd3795c3d5028adb2bd44616eb33aj/charlesburnand-kyeok-kim-second-surface-ob-10-2026.jpg', '345': 'https://static-assets.artlogic.net/w_345,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/ca6dd3795c3d5028adb2bd44616eb33aj/charlesburnand-kyeok-kim-second-surface-ob-10-2026.jpg', '470': 'https://static-assets.artlogic.net/w_470,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/ca6dd3795c3d5028adb2bd44616eb33aj/charlesburnand-kyeok-kim-second-surface-ob-10-2026.jpg', '3000': 'https://static-assets.artlogic.net/w_3000,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/ca6dd3795c3d5028adb2bd44616eb33aj/charlesburnand-kyeok-kim-second-surface-ob-10-2026.jpg', '2400': 'https://static-assets.artlogic.net/w_2400,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/ca6dd3795c3d5028adb2bd44616eb33aj/charlesburnand-kyeok-kim-second-surface-ob-10-2026.jpg', '2600': 'https://static-assets.artlogic.net/w_2600,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/ca6dd3795c3d5028adb2bd44616eb33aj/charlesburnand-kyeok-kim-second-surface-ob-10-2026.jpg', '2800': 'https://static-assets.artlogic.net/w_2800,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/ca6dd3795c3d5028adb2bd44616eb33aj/charlesburnand-kyeok-kim-second-surface-ob-10-2026.jpg', '1400': 'https://static-assets.artlogic.net/w_1400,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/ca6dd3795c3d5028adb2bd44616eb33aj/charlesburnand-kyeok-kim-second-surface-ob-10-2026.jpg', '1000': 'https://static-assets.artlogic.net/w_1000,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/ca6dd3795c3d5028adb2bd44616eb33aj/charlesburnand-kyeok-kim-second-surface-ob-10-2026.jpg'}"  data-src="https://static-assets.artlogic.net/w_600,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/ca6dd3795c3d5028adb2bd44616eb33aj/charlesburnand-kyeok-kim-second-surface-ob-10-2026.jpg" alt="Second Surface Ob 10, 2026 Kyeok Kim"  />
+                                </span>
+                            </span>
+
+
+                            <div class="content">
+                                    <div class="title_and_year"><span class="title_and_year_title">Second Surface Ob 10</span><span class="comma">, </span><span class="title_and_year_year">2026</span></div><div class="artist">Kyeok Kim</div>
+                            </div>
+
+                            </a>
+                    <div class="fancybox-caption hidden">
+                        
+                    </div>
+                </li>
+                
+
+                <li class=" item"  data-has-description  data-record-type="artworks">
+
+                            <a href="/exhibitions/51/works/artworks-10190-kyeok-kim-second-surface-ob-11-2026/">
+
+
+                            <span class="image">
+                                <span style="" class="">
+
+                                <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"  data-responsive-src="{'750': 'https://static-assets.artlogic.net/w_750,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/6c4fed2d3f95e63e46340ab87d9f3672j/charlesburnand-kyeok-kim-second-surface-ob-11-2026.jpg', '850': 'https://static-assets.artlogic.net/w_850,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/6c4fed2d3f95e63e46340ab87d9f3672j/charlesburnand-kyeok-kim-second-surface-ob-11-2026.jpg', '650': 'https://static-assets.artlogic.net/w_650,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/6c4fed2d3f95e63e46340ab87d9f3672j/charlesburnand-kyeok-kim-second-surface-ob-11-2026.jpg', '1600': 'https://static-assets.artlogic.net/w_1600,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/6c4fed2d3f95e63e46340ab87d9f3672j/charlesburnand-kyeok-kim-second-surface-ob-11-2026.jpg', '1200': 'https://static-assets.artlogic.net/w_1200,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/6c4fed2d3f95e63e46340ab87d9f3672j/charlesburnand-kyeok-kim-second-surface-ob-11-2026.jpg', '345': 'https://static-assets.artlogic.net/w_345,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/6c4fed2d3f95e63e46340ab87d9f3672j/charlesburnand-kyeok-kim-second-surface-ob-11-2026.jpg', '470': 'https://static-assets.artlogic.net/w_470,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/6c4fed2d3f95e63e46340ab87d9f3672j/charlesburnand-kyeok-kim-second-surface-ob-11-2026.jpg', '3000': 'https://static-assets.artlogic.net/w_3000,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/6c4fed2d3f95e63e46340ab87d9f3672j/charlesburnand-kyeok-kim-second-surface-ob-11-2026.jpg', '2400': 'https://static-assets.artlogic.net/w_2400,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/6c4fed2d3f95e63e46340ab87d9f3672j/charlesburnand-kyeok-kim-second-surface-ob-11-2026.jpg', '2600': 'https://static-assets.artlogic.net/w_2600,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/6c4fed2d3f95e63e46340ab87d9f3672j/charlesburnand-kyeok-kim-second-surface-ob-11-2026.jpg', '2800': 'https://static-assets.artlogic.net/w_2800,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/6c4fed2d3f95e63e46340ab87d9f3672j/charlesburnand-kyeok-kim-second-surface-ob-11-2026.jpg', '1400': 'https://static-assets.artlogic.net/w_1400,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/6c4fed2d3f95e63e46340ab87d9f3672j/charlesburnand-kyeok-kim-second-surface-ob-11-2026.jpg', '1000': 'https://static-assets.artlogic.net/w_1000,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/6c4fed2d3f95e63e46340ab87d9f3672j/charlesburnand-kyeok-kim-second-surface-ob-11-2026.jpg'}"  data-src="https://static-assets.artlogic.net/w_600,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/6c4fed2d3f95e63e46340ab87d9f3672j/charlesburnand-kyeok-kim-second-surface-ob-11-2026.jpg" alt="Second Surface Ob 11, 2026 Kyeok Kim"  />
+                                </span>
+                            </span>
+
+
+                            <div class="content">
+                                    <div class="title_and_year"><span class="title_and_year_title">Second Surface Ob 11</span><span class="comma">, </span><span class="title_and_year_year">2026</span></div><div class="artist">Kyeok Kim</div>
+                            </div>
+
+                            </a>
+                    <div class="fancybox-caption hidden">
+                        
+                    </div>
+                </li>
+                
+
+                <li class=" item"   data-record-type="artworks">
+
+                            <a href="/exhibitions/51/works/artworks-10209-kyeok-kim-second-surface-ob-12-2026/">
+
+
+                            <span class="image">
+                                <span style="" class="">
+
+                                <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"  data-responsive-src="{'750': 'https://static-assets.artlogic.net/w_750,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/580d40d688cb27d0f8d1cecde7d65f34j/charlesburnand-kyeok-kim-second-surface-ob-12-2026.jpg', '850': 'https://static-assets.artlogic.net/w_850,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/580d40d688cb27d0f8d1cecde7d65f34j/charlesburnand-kyeok-kim-second-surface-ob-12-2026.jpg', '650': 'https://static-assets.artlogic.net/w_650,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/580d40d688cb27d0f8d1cecde7d65f34j/charlesburnand-kyeok-kim-second-surface-ob-12-2026.jpg', '1600': 'https://static-assets.artlogic.net/w_1600,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/580d40d688cb27d0f8d1cecde7d65f34j/charlesburnand-kyeok-kim-second-surface-ob-12-2026.jpg', '1200': 'https://static-assets.artlogic.net/w_1200,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/580d40d688cb27d0f8d1cecde7d65f34j/charlesburnand-kyeok-kim-second-surface-ob-12-2026.jpg', '345': 'https://static-assets.artlogic.net/w_345,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/580d40d688cb27d0f8d1cecde7d65f34j/charlesburnand-kyeok-kim-second-surface-ob-12-2026.jpg', '470': 'https://static-assets.artlogic.net/w_470,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/580d40d688cb27d0f8d1cecde7d65f34j/charlesburnand-kyeok-kim-second-surface-ob-12-2026.jpg', '3000': 'https://static-assets.artlogic.net/w_3000,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/580d40d688cb27d0f8d1cecde7d65f34j/charlesburnand-kyeok-kim-second-surface-ob-12-2026.jpg', '2400': 'https://static-assets.artlogic.net/w_2400,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/580d40d688cb27d0f8d1cecde7d65f34j/charlesburnand-kyeok-kim-second-surface-ob-12-2026.jpg', '2600': 'https://static-assets.artlogic.net/w_2600,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/580d40d688cb27d0f8d1cecde7d65f34j/charlesburnand-kyeok-kim-second-surface-ob-12-2026.jpg', '2800': 'https://static-assets.artlogic.net/w_2800,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/580d40d688cb27d0f8d1cecde7d65f34j/charlesburnand-kyeok-kim-second-surface-ob-12-2026.jpg', '1400': 'https://static-assets.artlogic.net/w_1400,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/580d40d688cb27d0f8d1cecde7d65f34j/charlesburnand-kyeok-kim-second-surface-ob-12-2026.jpg', '1000': 'https://static-assets.artlogic.net/w_1000,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/580d40d688cb27d0f8d1cecde7d65f34j/charlesburnand-kyeok-kim-second-surface-ob-12-2026.jpg'}"  data-src="https://static-assets.artlogic.net/w_600,c_limit,f_auto,fl_lossy,q_auto/artlogicstorage/charlesburnand/images/view/580d40d688cb27d0f8d1cecde7d65f34j/charlesburnand-kyeok-kim-second-surface-ob-12-2026.jpg" alt="Second Surface Ob 12, 2026 Kyeok Kim"  />
+                                </span>
+                            </span>
+
+
+                            <div class="content">
+                                    <div class="title_and_year"><span class="title_and_year_title">Second Surface Ob 12</span><span class="comma">, </span><span class="title_and_year_year">2026</span></div><div class="artist">Kyeok Kim</div>
+                            </div>
+
+                            </a>
+                    <div class="fancybox-caption hidden">
+                        
+                    </div>
+                </li>
+        </ul>
+    </div>
+
+
+
+
+
+
+
+
+
+
+
+    </div>
+
+                        </section>
+            </div>
+
+                <div class="related_artists_container">
+                    <div class="divider"></div>
+                        
+
+
+
+    
+        <div class="scroll_section_container">
+            <section id="related_artists" data-subsection-type="related_artists" class="related_items_panel clearwithin not-prose">
+                    <h2 class="related_items_panel_heading">Related artists</h2>
+                <div class="records_list mini_list">
+                    <ul>
+                            
+                                <li>
+                                    <a href="/artists/73-heechan-kim/">
+                                            <span class="icon"><span>
+                                                <img src="https://static-assets.artlogic.net/w_50,h_50,c_fill,f_auto,fl_lossy,q_auto/ws-artlogicwebsite0400/usr/images/artists/artwork_image_for_artists_page/items/e7/e7986c90f4504c68bfbc6094c3df22c8/artboard-4-100.jpg" alt="Heechan Kim" />
+                                            </span></span>
+                                        <div class="content">
+                                            <h2>Heechan Kim</h2>
+                                        </div>
+                                    </a>
+                                </li>
+                            
+                                <li>
+                                    <a href="/artists/97-kyeok-kim/">
+                                            <span class="icon"><span>
+                                                <img src="https://static-assets.artlogic.net/w_50,h_50,c_fill,f_auto,fl_lossy,q_auto/ws-artlogicwebsite0400/usr/images/artists/artwork_image_for_artists_page/items/5a/5abefd50b27f4c909a8e073896238e6b/kyeok_portrait_black-and-white.jpg" alt="Kyeok Kim" />
+                                            </span></span>
+                                        <div class="content">
+                                            <h2>Kyeok Kim</h2>
+                                        </div>
+                                    </a>
+                                </li>
+                            
+                                <li>
+                                    <a href="/artists/115-jungin-lee/">
+                                            <span class="icon"><span>
+                                                <img src="https://static-assets.artlogic.net/w_50,h_50,c_fill,f_auto,fl_lossy,q_auto/ws-artlogicwebsite0400/usr/images/artists/artwork_image_for_artists_page/items/00/00bc34739f124ed4b540f0e8159f39cb/jungin-portrait.jpg" alt="Jungin Lee" />
+                                            </span></span>
+                                        <div class="content">
+                                            <h2>Jungin Lee</h2>
+                                        </div>
+                                    </a>
+                                </li>
+                            
+                                <li>
+                                    <a href="/artists/121-robyn-neild/">
+                                            <span class="icon"><span>
+                                                <img src="https://static-assets.artlogic.net/w_50,h_50,c_fill,f_auto,fl_lossy,q_auto/ws-artlogicwebsite0400/usr/images/artists/artwork_image_for_artists_page/items/94/949c869a41634539b52834fa13c2386f/portrait.jpg" alt="Robyn Neild" />
+                                            </span></span>
+                                        <div class="content">
+                                            <h2>Robyn Neild</h2>
+                                        </div>
+                                    </a>
+                                </li>
+                            
+                                <li>
+                                    <a href="/artists/81-yaerin-pyun/">
+                                            <span class="icon"><span>
+                                                <img src="https://static-assets.artlogic.net/w_50,h_50,c_fill,g_xy_center,x_w_mul_0.43,y_h_mul_0.4,f_auto,fl_lossy,q_auto/ws-artlogicwebsite0400/usr/images/artists/artwork_image_for_artists_page/items/c2/c2aa304cdd5d4c129e7cc70f91f53cd7/yaerin-pyun-1-.jpg?focal=43,40" alt="Yaerin Pyun" />
+                                            </span></span>
+                                        <div class="content">
+                                            <h2>Yaerin Pyun</h2>
+                                        </div>
+                                    </a>
+                                </li>
+                            
+                                <li>
+                                    <a href="/artists/103-jan-waterston/">
+                                            <span class="icon"><span>
+                                                <img src="https://static-assets.artlogic.net/w_50,h_50,c_fill,f_auto,fl_lossy,q_auto/ws-artlogicwebsite0400/usr/images/artists/artwork_image_for_artists_page/items/c7/c7d086862ca0426fa035731316b90b08/img_1722-copy.jpg" alt="Jan Waterston" />
+                                            </span></span>
+                                        <div class="content">
+                                            <h2>Jan Waterston</h2>
+                                        </div>
+                                    </a>
+                                </li>
+                    </ul>
+                </div>
+            </section>
+        </div>
+
+                </div>
+
+
+        
+
+
+        
+            <div class="back_to_link">
+                <div class="divider inner"></div>
+                <div class="link"><a href="/exhibitions/">Back to exhibitions</a></div>
+            </div>
+
+        
+
+
+    </div>
+
+    
+
+
+</div>
+
+    </div>
+
+
+            <!--contentend-->
+        </div>
+
+        
+
+
+            
+                
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div id="footer" role="contentinfo" class=" advanced_footer">
+    <div class="inner">
+            
+        <div id="mailinglist_form">
+            <div class="mailinglist_form_wrapper">
+                <h2>Join our mailing list</h2>
+                
+    
+    
+    
+
+<div id="artlogic_mailinglist_signup_form_wrapper">
+    <div class="form">
+
+        <form id="artlogic_mailinglist_signup_form" class="mailing_list_form clearwithin  " method="post" onsubmit="return false;" data-field-error="Please fill in all required fields." data-field-thanks-heading="Thank you" data-field-error-heading="Sorry" data-field-thanks-content="You have been added to our mailing list" data-field-exists-heading="Thank you" data-field-exists-content="You are already on our mailing list">
+        
+            <div id="error" class="error" tabindex="-1"></div>
+
+                
+                <div id="firstname_row" class="form_row">
+                                <label for="ml_firstname">First name *</label>
+                                <input name="firstname" class="inputField" id="ml_firstname" type="text" required autocomplete="given-name" value="" />
+                </div>
+                
+                <div id="lastname_row" class="form_row">
+                                <label for="ml_lastname">Last name *</label>
+                                <input name="lastname" class="inputField" id="ml_lastname" type="text" required autocomplete="family-name" value="" />
+                </div>
+                
+                <div id="email_row" class="form_row">
+                                <label for="ml_email">Email *</label>
+                                <input name="email" class="inputField" id="ml_email" type="email" required autocomplete="email" value="" />
+                </div>
+                
+                <div id="organisation_row" class="form_row">
+                                <label for="ml_organisation">Organisation *</label>
+                                <input name="organisation" class="inputField" id="ml_organisation" type="text" required autocomplete="organization" value="" />
+                </div>
+
+                <input type="hidden" name="interests" value="">
+                <input type="hidden" name="phone" value="">
+                <input type="hidden" name="categories" value="">
+                <input type="hidden" name="position" value="">
+
+
+            <input type="hidden" name="tmp_send" value="1" />
+            <input type="hidden" name="lang" value="" />
+            <input type="hidden" name="originating_page" value="/exhibitions/51-collect-2027-beyond-the-familiar-somerset-house-london/" />
+            <input type="hidden" name="encoded_data" value="eyJub3RfaGlkZGVuIjogZmFsc2V9" />
+
+
+            <div id="email_warning">
+                <div id="email_warning_inner"></div>
+            </div>
+            
+
+            <div id="mailing_submit_button" class="rowElem">
+                <div class="button"><a class="submit_button" role="button" href="#">Signup</a></div>
+            </div>
+        </form>
+
+            
+
+
+
+<div id="privacy_policy_form_msg" class="privacy_policy_form_msg prose">
+    <div class="asterisk">
+        <p>
+            * denotes required fields
+        </p>
+    </div>
+        <p>
+            We will process the personal data you have supplied to communicate with you in accordance with our <a href="/privacy-policy/" target="_blank" rel="noopener noreferrer">Privacy Policy</a>. 
+            You can unsubscribe or change your preferences at any time by clicking the link in our emails.
+        </p>
+</div>
+    </div>
+</div>
+
+
+
+            </div>
+        </div>
+
+            
+            <div class="advanced_footer_item advanced_footer_item_1">
+                <p>Visit Us:</p>
+<p>20 Bruton Place,</p>
+<p><span class="fMYBhe">London</span></p>
+<p><span class="fMYBhe"></span><span class="fMYBhe">W1J 6LY</span></p>
+<p class="Uekwlc kHIBvd"> </p>
+            </div>
+            <div class="advanced_footer_item advanced_footer_item_2">
+                <p><span class="title">Monday - Friday</span></p>
+<p><span class="title">10am - 6pm</span></p>
+<p><span class="title">Saturday</span></p>
+<p><span class="title">11am - 5pm</span></p>
+            </div>
+            <div class="advanced_footer_item advanced_footer_item_3">
+                <p>General & Sales Enquiries:</p>
+<p>info@charlesburnand.com</p>
+<p>020 7993 4968</p>
+<p> </p>
+<p>Press Enquiries:</p>
+<p>charlesburnand@fitzandco.com</p>
+<p>press@charlesburnand.com</p>
+            </div>
+
+            
+    
+        <div id="social_links" class="clearwithin">
+            <div id="instagram" class="social_links_item"><a href="https://www.instagram.com/charlesburnand/" class=""><span class="social_media_icon instagram"></span>Instagram<span class="screen-reader-only">, opens in a new tab.</span></a></div><div id="artsy" class="social_links_item"><a href="https://www.artsy.net/partner/charles-burnand-gallery" class=""><span class="social_media_icon artsy"></span>Artsy<span class="screen-reader-only">, opens in a new tab.</span></a></div><div id="linkedin" class="social_links_item"><a href="https://uk.linkedin.com/company/charles-burnand-gallery" class=""><span class="social_media_icon linkedin"></span>LinkedIn<span class="screen-reader-only">, opens in a new tab.</span></a></div><div id="facebook" class="social_links_item"><a href="https://www.facebook.com/profile.php?id=100054581795012&locale=en_GB" class=""><span class="social_media_icon facebook"></span>Facebook<span class="screen-reader-only">, opens in a new tab.</span></a></div><div id="mailinglist" class="social_links_item"><a href="/mailing-list/" class=""><span class="social_media_icon mailinglist"></span>Join the mailing list</a></div><div id="email" class="social_links_item"><a href="/contact/form/" class="link-no-ajax"><span class="social_media_icon email"></span>Send an email</a></div>
+        </div>
+
+            <div class="clear"></div>
+            
+    <div class="copyright">
+            
+    <div class="small-links-container">
+            <div class="privacy-policy"><a href="/privacy-policy/">Privacy Policy</a></div>
+            <div class="cookie_notification_preferences"><a href="javascript:void(0)" role="button" class="link-no-ajax">Manage cookies</a></div>
+
+            
+                    <div>
+                        <a href="https://charlesburnand.com/careers">Careers</a>
+                    </div>
+
+
+    </div>
+
+        <div id="copyright" class="noprint">
+            <div class="copyright-text">
+                    Copyright © 2026 Charles Burnand Ltd
+            </div>
+                
+        
+        <div id="artlogic" class="noprint"><a href="https://artlogic.net/" target="_blank" rel="noopener noreferrer">
+                Site by Artlogic
+        </a></div>
+
+        </div>
+        
+    </div>
+
+        <div class="clear"></div>
+    </div>
+</div>
+        <div class="clear"></div>
+
+            <div id="cookie_notification" role="region" aria-label="Cookie banner" data-mode="consent" data-cookie-notification-settings="">
+    <div class="inner">
+        <div id="cookie_notification_message" class="prose">
+                <p><strong>This website uses cookies</strong><br>This site uses cookies to help make it more useful to you. <a href="/cookie-policy/">Find out more about cookies.</a></p>
+        </div>
+        <div id="cookie_notification_preferences" class="link"><a href="javascript:;" role="button">Manage cookies</a></div>
+        <div id="cookie_notification_reject" class="button"><a href="javascript:;" role="button">Reject non essential</a></div>
+        <div id="cookie_notification_accept" class="button"><a href="javascript:;" role="button">Accept</a></div>
+
+    </div>
+</div>
+    <div id="manage_cookie_preferences_popup_container">
+        <div id="manage_cookie_preferences_popup_overlay"></div>
+        <div id="manage_cookie_preferences_popup_inner">
+            <div id="manage_cookie_preferences_popup_box" role="dialog" aria-modal="true" aria-label="Cookie preferences">
+                <div id="manage_cookie_preferences_close_popup_link" class="close">
+                    <a href="javascript:;" role="button" aria-label="close">
+                        <svg width="20px" height="20px" viewBox="0 0 488 488" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" aria-hidden="true">
+                            <g id="Page-1" stroke="none" stroke-width="1" fill="none" fill-rule="evenodd">
+                                <g id="close" fill="#5D5D5D" fill-rule="nonzero">
+                                    <polygon id="Path" points="488 468 468 488 244 264 20 488 0 468 224 244 0 20 20 0 244 224 468 0 488 20 264 244"></polygon>
+                                </g>
+                            </g>
+                        </svg>
+                    </a>
+                </div>
+                <h2>Cookie preferences</h2>
+                    <p>Check the boxes for the cookie categories you allow our site to use</p>
+                
+                <div id="manage_cookie_preferences_form_wrapper">
+                    <div class="form form_style_simplified">
+
+                        <form id="cookie_preferences_form">
+                            <fieldset>
+                                <legend class="visually-hidden">Cookie options</legend>
+                                <div>
+                                    <label><input type="checkbox" name="essential" disabled checked value="1"> Strictly necessary</label>
+                                    <div class="note">Required for the website to function and cannot be disabled.</div>
+                                </div>
+                                <div>
+                                    <label><input type="checkbox" name="functionality"  value="1"> Preferences and functionality</label>
+                                    <div class="note">Improve your experience on the website by storing choices you make about how it should function.</div>
+                                </div>
+                                <div>
+                                    <label><input type="checkbox" name="statistics"  value="1"> Statistics</label>
+                                    <div class="note">Allow us to collect anonymous usage data in order to improve the experience on our website.</div>
+                                </div>
+                                <div>
+                                    <label><input type="checkbox" name="marketing"  value="1"> Marketing</label>
+                                    <div class="note">Allow us to identify our visitors so that we can offer personalised, targeted marketing.</div>
+                                </div>
+                            </fieldset>
+                            
+                            <div class="button">
+                                <a href="javascript:;" id="cookie_preferences_form_submit" role="button">Save preferences</a>
+                            </div>
+                        </form>
+
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+        
+            
+
+
+            
+    
+    
+    
+    <div id="mailing_list_popup_container" class=" auto_popup" data-timeout="10" data-cookie-expiry="604800">
+        <div id="mailing_list_popup_overlay"></div>
+        <div id="mailing_list_popup_inner">
+            <div id="mailing_list_popup_box" role="dialog" aria-modal="true" aria-label="Mailing list popup">
+                <div id="mailinglist_signup_close_popup_link" class="close"><a href="#" aria-label="Close" role="button" tabindex="0">Close</a></div>
+                <h2>Join our mailing list</h2>
+            
+                    
+
+<div id="artlogic_mailinglist_signup_form_wrapper">
+    <div class="form form_style_simplified form_layout_hidden_labels">
+
+        <form id="artlogic_mailinglist_signup_form" class="mailing_list_form clearwithin  " method="post" onsubmit="return false;" data-field-error="Please fill in all required fields." data-field-thanks-heading="Thank you" data-field-error-heading="Sorry" data-field-thanks-content="You have been added to our mailing list" data-field-exists-heading="Thank you" data-field-exists-content="You are already on our mailing list">
+        
+            <div id="error" class="error" tabindex="-1"></div>
+
+                
+                <div id="firstname_row" class="form_row">
+                                <label for="ml_firstname">First name *</label>
+                                <input name="firstname" class="inputField" id="ml_firstname" type="text" required autocomplete="given-name" value="" />
+                </div>
+                
+                <div id="lastname_row" class="form_row">
+                                <label for="ml_lastname">Last name *</label>
+                                <input name="lastname" class="inputField" id="ml_lastname" type="text" required autocomplete="family-name" value="" />
+                </div>
+                
+                <div id="email_row" class="form_row">
+                                <label for="ml_email">Email *</label>
+                                <input name="email" class="inputField" id="ml_email" type="email" required autocomplete="email" value="" />
+                </div>
+                
+                <div id="organisation_row" class="form_row">
+                                <label for="ml_organisation">Organisation *</label>
+                                <input name="organisation" class="inputField" id="ml_organisation" type="text" required autocomplete="organization" value="" />
+                </div>
+
+                <input type="hidden" name="interests" value="">
+                <input type="hidden" name="phone" value="">
+                <input type="hidden" name="categories" value="">
+                <input type="hidden" name="position" value="">
+
+
+            <input type="hidden" name="tmp_send" value="1" />
+            <input type="hidden" name="lang" value="" />
+            <input type="hidden" name="originating_page" value="/exhibitions/51-collect-2027-beyond-the-familiar-somerset-house-london/" />
+            <input type="hidden" name="encoded_data" value="eyJub3RfaGlkZGVuIjogZmFsc2V9" />
+
+
+            <div id="email_warning">
+                <div id="email_warning_inner"></div>
+            </div>
+            
+
+            <div id="mailing_submit_button" class="rowElem">
+                <div class="button"><a class="submit_button" role="button" href="#">Signup</a></div>
+            </div>
+        </form>
+
+            
+
+
+
+<div id="privacy_policy_form_msg" class="privacy_policy_form_msg prose">
+    <div class="asterisk">
+        <p>
+            * denotes required fields
+        </p>
+    </div>
+        <p>
+            We will process the personal data you have supplied to communicate with you in accordance with our <a href="/privacy-policy/" target="_blank" rel="noopener noreferrer">Privacy Policy</a>. 
+            You can unsubscribe or change your preferences at any time by clicking the link in our emails.
+        </p>
+</div>
+    </div>
+</div>
+
+            </div>
+        </div>
+    </div>
+    
+    
+
+
+
+
+
+    </div>
+
+        </div>
+
+
+
+
+            
+            
+                
+
+
+
+
+
+            
+            
+        <!-- sentry-verification-string -->
+</body>
+    </html>
+
+

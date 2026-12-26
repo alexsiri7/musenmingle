@@ -86,6 +86,13 @@ async fn venue_types_are_classified_filtered_and_counted() {
 
     ingest(&pool, vam, &event("vam-show", "V&A South Kensington")).await;
     ingest(&pool, gallery, &event("gallery-show", "Test Gallery")).await;
+    // A gallery's show at Somerset House: the seeded override (#598).
+    ingest(
+        &pool,
+        gallery,
+        &event("gallery-stand", "Somerset House, London"),
+    )
+    .await;
     ingest(&pool, luma, &event("meetup", "Not For Sale Gallery")).await;
     // Ticketmaster has no default: the seeded override, keywords, other.
     ingest(&pool, tm, &event("ra-show", "The Royal Academy of Arts")).await;
@@ -97,7 +104,7 @@ async fn venue_types_are_classified_filtered_and_counted() {
         titles(&pool, "venue_type=museum").await,
         Vec::<String>::new()
     );
-    assert_eq!(repo::sync_venue_types(&pool).await.unwrap(), 5);
+    assert_eq!(repo::sync_venue_types(&pool).await.unwrap(), 6);
     assert_eq!(repo::sync_venue_types(&pool).await.unwrap(), 0);
 
     let rows: Vec<(String, String)> =
@@ -110,6 +117,7 @@ async fn venue_types_are_classified_filtered_and_counted() {
         rows,
         [
             ("gallery-show", "commercial_gallery"),
+            ("gallery-stand", "museum"),
             ("gig", "other"),
             ("meetup", "community"),
             ("ra-show", "museum"),
@@ -120,7 +128,7 @@ async fn venue_types_are_classified_filtered_and_counted() {
 
     assert_eq!(
         titles(&pool, "venue_type=museum").await,
-        ["ra-show", "vam-show"]
+        ["gallery-stand", "ra-show", "vam-show"]
     );
     assert_eq!(
         titles(&pool, "venue_type=artist_run&venue_type=community").await,
@@ -135,7 +143,7 @@ async fn venue_types_are_classified_filtered_and_counted() {
     assert_eq!(
         counts,
         [
-            ("museum".to_string(), 2),
+            ("museum".to_string(), 3),
             ("artist_run".to_string(), 1),
             ("commercial_gallery".to_string(), 1),
             ("community".to_string(), 1),
@@ -150,7 +158,7 @@ async fn venue_types_are_classified_filtered_and_counted() {
     // And other facets' counts respect the venue type.
     let q = parse_query_at("venue_type=museum", t(NOW)).unwrap();
     let listing = repo::listing_counts(&pool, &q.filter, None).await.unwrap();
-    assert_eq!(listing.evening, 2);
+    assert_eq!(listing.evening, 3);
 
     // A new override moves an event at the next sync.
     sqlx::query(
