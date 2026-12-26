@@ -48,7 +48,9 @@
 //!   `unlabelled_at_venue` gallery may take its label from its own page).
 //!   Single-venue galleries place every show at `venue`. Art-fair booths,
 //!   biennale pavilions and museum loans are not shows at the gallery and
-//!   are skipped ([`is_offsite`] plus the row's `skip_match`).
+//!   are skipped ([`is_offsite`] plus the row's `skip_match`), except that a
+//!   presentation at a London venue the row names in `elsewhere` is listed
+//!   there.
 //! * Everything is an exhibition; price is unknown (commercial galleries are
 //!   generally free, but the cards don't say). The content policy is decided
 //!   per gallery in its seed row.
@@ -99,6 +101,12 @@ pub struct ArtlogicConfig {
     /// label naming one of `locations` go to `venue`.
     #[serde(default)]
     pub unlabelled_at_venue: bool,
+    /// Other organisations' London venues the gallery presents at. A card
+    /// whose subtitle or location label contains a `match`
+    /// (case-insensitive) is placed there. These are not the gallery's own
+    /// venues, so `sources::own_venues` leaves them out.
+    #[serde(default)]
+    pub elsewhere: Vec<Elsewhere>,
     /// Extra case-insensitive phrases that mark a card (title, subtitle or
     /// location) as not a show at the gallery.
     #[serde(default)]
@@ -130,6 +138,17 @@ pub struct Location {
     pub address: Option<String>,
 }
 
+/// The address is required: without one, a stored event moved here would
+/// keep the gallery's.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Elsewhere {
+    #[serde(rename = "match")]
+    pub matches: String,
+    pub name: String,
+    pub address: String,
+}
+
 impl ArtlogicConfig {
     /// Parse a row's `config` (required: it names the venue).
     pub fn from_json(config: Option<&Value>) -> Result<Self, SkipReason> {
@@ -142,6 +161,9 @@ impl ArtlogicConfig {
         if config.locations.iter().any(|l| l.matches.trim().is_empty()) {
             return Err(SkipReason::InvalidConfig("empty location match".into()));
         }
+        if config.elsewhere.iter().any(|e| e.matches.trim().is_empty()) {
+            return Err(SkipReason::InvalidConfig("empty elsewhere match".into()));
+        }
         Ok(config)
     }
 
@@ -151,6 +173,20 @@ impl ArtlogicConfig {
         self.locations
             .iter()
             .find(|l| place.contains(&l.matches.to_lowercase()))
+    }
+
+    /// The first of `elsewhere` whose `match` is in the subtitle or one of
+    /// `places`.
+    fn elsewhere_for(&self, subtitle: Option<&str>, places: &[String]) -> Option<&Elsewhere> {
+        let labels: Vec<String> = subtitle
+            .into_iter()
+            .chain(places.iter().map(String::as_str))
+            .map(str::to_lowercase)
+            .collect();
+        self.elsewhere.iter().find(|e| {
+            let wanted = e.matches.to_lowercase();
+            labels.iter().any(|l| l.contains(&wanted))
+        })
     }
 }
 
@@ -785,20 +821,22 @@ pub fn normalise_payload(
         return Ok(None);
     }
 
-    let (venue_name, address) =
-        if config.locations.is_empty() || (places.is_empty() && config.unlabelled_at_venue) {
-            (config.venue.name.clone(), config.venue.address.clone())
-        } else {
-            let Some(loc) = config.location_for(&places) else {
-                return Ok(None);
-            };
-            (
-                loc.name
-                    .clone()
-                    .unwrap_or_else(|| config.venue.name.clone()),
-                loc.address.clone().or_else(|| config.venue.address.clone()),
-            )
+    let (venue_name, address) = if let Some(e) = config.elsewhere_for(subtitle.as_deref(), &places)
+    {
+        (e.name.clone(), Some(e.address.clone()))
+    } else if config.locations.is_empty() || (places.is_empty() && config.unlabelled_at_venue) {
+        (config.venue.name.clone(), config.venue.address.clone())
+    } else {
+        let Some(loc) = config.location_for(&places) else {
+            return Ok(None);
         };
+        (
+            loc.name
+                .clone()
+                .unwrap_or_else(|| config.venue.name.clone()),
+            loc.address.clone().or_else(|| config.venue.address.clone()),
+        )
+    };
 
     let Some(date_text) = text_of(card.get("date_text")) else {
         return Ok(None);
@@ -1000,6 +1038,12 @@ mod tests {
         assert!(
             ArtlogicConfig::from_json(Some(
                 &json!({"venue": {"name": "G"}, "locations": [{"match": " "}]})
+            ))
+            .is_err()
+        );
+        assert!(
+            ArtlogicConfig::from_json(Some(
+                &json!({"venue": {"name": "G"}, "elsewhere": [{"match": "Fair", "name": "Hall"}]})
             ))
             .is_err()
         );

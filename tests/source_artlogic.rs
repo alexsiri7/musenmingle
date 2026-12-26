@@ -25,6 +25,7 @@ const SEED: &str = "migrations/20260927952001_seed_artlogic_galleries.sql";
 const CONFIG_UPDATES: &[&str] = &[
     "migrations/20261109400001_artlogic_larkin_durey_loans.sql",
     "migrations/20261109500001_artlogic_annely_juda_forthcoming.sql",
+    "migrations/20261226000001_artlogic_charles_burnand_elsewhere.sql",
 ];
 
 fn seed_rows() -> Vec<(String, String, Value)> {
@@ -243,6 +244,43 @@ fn larkin_durey_qa_2026_11_09_museum_loans_are_skipped() {
     }
     let cards = listing(KEY, "/exhibitions/");
     insta::assert_json_snapshot!("artlogic_larkin_durey_normalised", normalised(KEY, &cards));
+}
+
+/// Scraper check #598: Charles Burnand's stand at Collect 2027 is at
+/// Somerset House, which the site says only in the show's subtitle.
+#[test]
+fn charles_burnand_qa_2026_12_26_page_values() {
+    const KEY: &str = "artlogic-charles-burnand";
+    let (base, _) = seed_row(KEY);
+    let base = Url::parse(&base).unwrap();
+    for (file, path, venue, address) in [
+        (
+            "qa-2026-12-26",
+            "/exhibitions/50-winter-show-bruton-place-london/",
+            "Charles Burnand Gallery",
+            "20 Bruton Place, London W1J 6LY",
+        ),
+        (
+            "qa-2026-12-26-2",
+            "/exhibitions/51-collect-2027-beyond-the-familiar-somerset-house-london/",
+            "Somerset House, London",
+            "Strand, London WC2R 1LA",
+        ),
+    ] {
+        let card = parse_single_show(
+            &fixture(&format!("scrapers/{KEY}/{file}.html")),
+            &base.join(path).unwrap(),
+        )
+        .unwrap_or_else(|| panic!("{file}: no card"));
+        let event = &normalised(KEY, &[card])[0]["event"];
+        assert_eq!(event["venue_name"], venue, "{file}");
+        assert_eq!(event["address"], address, "{file}");
+    }
+    let cards = listing(KEY, "/exhibitions/");
+    insta::assert_json_snapshot!(
+        "artlogic_charles_burnand_normalised",
+        normalised(KEY, &cards)
+    );
 }
 
 #[test]

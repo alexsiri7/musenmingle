@@ -230,6 +230,7 @@ images on `static-assets.artlogic.net`). They share `src/sources/artlogic.rs`
    | `venue` | required | `{"name", "address"}` of the London space |
    | `locations` | `[]` | `[{"match", "name"?, "address"?}]` London location labels |
    | `unlabelled_at_venue` | `false` | with `locations`: unlabelled cards go to `venue` (their label is first looked up on the show's own page, at most 5 per run) |
+   | `elsewhere` | `[]` | `[{"match", "name", "address"}]` other organisations' London venues it presents at: a card whose subtitle or location label contains `match` is listed there (not the gallery's own venues; those go in `locations`) |
    | `skip_match` | `[]` | extra phrases marking a card as not at the gallery |
 
 Images all come from `static-assets.artlogic.net`, whose robots.txt asks for

@@ -448,6 +448,9 @@ mod tests {
                 "locations": [
                     {"match": "Cork Street"},
                     {"match": "Kingsland", "name": "Flowers Kingsland Road"}
+                ],
+                "elsewhere": [
+                    {"match": "Somerset", "name": "Somerset House", "address": "Strand"}
                 ]
             })),
             ..row("artlogic-x", "https://gallery.example/")
