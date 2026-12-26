@@ -48,9 +48,9 @@
 //!   `unlabelled_at_venue` gallery may take its label from its own page).
 //!   Single-venue galleries place every show at `venue`. Art-fair booths,
 //!   biennale pavilions and museum loans are not shows at the gallery and
-//!   are skipped ([`is_offsite`] plus the row's `skip_match`), except that a
-//!   presentation at a London venue the row names in `elsewhere` is listed
-//!   there.
+//!   are skipped ([`is_offsite`] plus the row's `skip_match`). A card those
+//!   rules let through that names a London venue in the row's `elsewhere` is
+//!   listed there.
 //! * Everything is an exhibition; price is unknown (commercial galleries are
 //!   generally free, but the cards don't say). The content policy is decided
 //!   per gallery in its seed row.
@@ -103,8 +103,11 @@ pub struct ArtlogicConfig {
     pub unlabelled_at_venue: bool,
     /// Other organisations' London venues the gallery presents at. A card
     /// whose subtitle or location label contains a `match`
-    /// (case-insensitive) is placed there. These are not the gallery's own
-    /// venues, so `sources::own_venues` leaves them out.
+    /// (case-insensitive) is placed there, unless [`is_offsite`] or
+    /// `skip_match` skips it first. These are not the gallery's own venues,
+    /// so `sources::own_venues` leaves them out; one that is not a
+    /// commercial gallery needs an `events.venues.venue_type` override, or
+    /// the event takes the galleries' default type.
     #[serde(default)]
     pub elsewhere: Vec<Elsewhere>,
     /// Extra case-insensitive phrases that mark a card (title, subtitle or
@@ -1047,5 +1050,33 @@ mod tests {
             ))
             .is_err()
         );
+        assert!(
+            ArtlogicConfig::from_json(Some(&json!({
+                "venue": {"name": "G"},
+                "elsewhere": [{"match": " ", "name": "Hall", "address": "1 Hall Street"}]
+            })))
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn skipped_cards_stay_skipped_at_an_elsewhere_venue() {
+        let config = ArtlogicConfig::from_json(Some(&json!({
+            "venue": {"name": "G"},
+            "elsewhere": [{"match": "Somerset House", "name": "Somerset House", "address": "Strand"}],
+            "skip_match": ["Loan"]
+        })))
+        .unwrap();
+        let venue = |subtitle: &str| {
+            let card = json!({
+                "heading": "A Show", "subtitle": subtitle, "date_text": "24 - 28 Feb 2027"
+            });
+            normalise_payload(&json!({ "card": card }), &config)
+                .unwrap()
+                .map(|e| e.venue_name.unwrap())
+        };
+        assert_eq!(venue("Somerset House").as_deref(), Some("Somerset House"));
+        assert_eq!(venue("Stand C3, Somerset House"), None);
+        assert_eq!(venue("Loan to Somerset House"), None);
     }
 }

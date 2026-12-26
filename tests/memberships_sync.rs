@@ -198,6 +198,7 @@ async fn the_seeded_art_pass_venues_cite_their_own_pages() {
 
 /// The migration before `20261020100001_seed_art_pass_venues.sql`.
 const BEFORE_ART_PASS_SEED: i64 = 20261018100001;
+const ART_PASS_SEED: i64 = 20261020100001;
 
 #[tokio::test]
 async fn the_art_pass_seed_attaches_to_venues_that_already_exist() {
@@ -247,7 +248,10 @@ async fn the_art_pass_seed_attaches_to_venues_that_already_exist() {
             .await
             .unwrap();
 
-    musenmingle::db::migrate(&pool).await.unwrap();
+    musenmingle::db::migrator()
+        .run_to(ART_PASS_SEED, &pool)
+        .await
+        .unwrap();
 
     let after: Vec<(i64, String)> =
         sqlx::query_as("SELECT id, name FROM events.venues ORDER BY id")
@@ -255,6 +259,8 @@ async fn the_art_pass_seed_attaches_to_venues_that_already_exist() {
             .await
             .unwrap();
     assert_eq!(after, before, "the seed made no second venue row");
+
+    musenmingle::db::migrate(&pool).await.unwrap();
     let attached: Vec<String> = sqlx::query_scalar(
         "SELECT v.name FROM events.venue_memberships vm
          JOIN events.venues v ON v.id = vm.venue_id

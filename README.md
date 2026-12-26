@@ -351,8 +351,8 @@ cron ─────▶ |  musenmingle-ingest   |        |       musenmingle-api
     without a location label takes it from the show's own page. Dates are all-day ranges in many formats; multi-city
     galleries keep only cards whose location label matches the row's
     London `locations`; art-fair booths and biennale/museum presentations are
-    skipped, except that one at a London venue named in the row's `elsewhere`
-    is listed at that venue. Each gallery is an `events.sources` row with
+    skipped; a card those rules let through that names a London venue in the
+    row's `elsewhere` is listed at that venue. Each gallery is an `events.sources` row with
     `platform = 'artlogic'` and its `config` (listing paths, venue, London
     locations), so a new gallery is a migration row. 38 galleries seeded
     (issue #52); content policy per gallery from its terms.
