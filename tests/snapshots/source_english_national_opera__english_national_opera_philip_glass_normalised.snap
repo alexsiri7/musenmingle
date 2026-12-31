@@ -1,0 +1,34 @@
+---
+source: tests/source_english_national_opera.rs
+expression: out
+---
+{
+  "event": {
+    "address": "Belvedere Road, London SE1 8XX",
+    "all_day": false,
+    "category": "music",
+    "dedupe_key": "philip-glass-at-90-symphony-no-15|2027-01-31|royal-festival",
+    "description": "Philip Glass has forged an unmistakable musical language over more than six decades, built on repetition, clarity and cumulative emotional power. Written in 2022, Symphony No.15 is one of Glass’ most recent large-scale works. Inspired by Abraham Lincoln’s Lyceum Address, the Symphony considers questions of democracy, law and civic responsibility. It has already made headlines after the composer’s decision to withdraw its premiere performance from the newly renamed Trump Kennedy Center, underlining the work’s contemporary relevance. Presented on the day of the composer’s 90th birthday, as part of a four-concert celebration of Glass’ music, this performance offers a chance to hear an important new work by a composer whose music continues to compel audiences around the world. Performers Chorus and Orchestra of English National Opera Molly Turner conductor Cameron Shahbazi countertenor Davóne Tines baritone",
+    "ends_at": "2027-01-31T18:55:00Z",
+    "image_url": "https://www.eno.org/wp-content/uploads/2026/12/Phillip-Glass_Southbank-Series_2000x1533.Flipped.jpg",
+    "lat": null,
+    "lng": null,
+    "price": {
+      "currency": null,
+      "is_free": false,
+      "max": null,
+      "min": null
+    },
+    "starts_at": "2027-01-31T17:00:00Z",
+    "tags": [
+      "classical"
+    ],
+    "title": "Philip Glass at 90: Symphony No.15",
+    "url": "https://www.eno.org/events/philip-glass-at-90-symphony-no-15/",
+    "venue_name": "Royal Festival Hall"
+  },
+  "running_time": "1 hour 55 mins",
+  "source_event_id": "philip-glass-at-90-symphony-no-15",
+  "tickets": null,
+  "venue": "Royal Festival Hall"
+}

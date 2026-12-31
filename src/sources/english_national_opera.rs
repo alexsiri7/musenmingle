@@ -1,6 +1,7 @@
 //! English National Opera — its productions and concerts at the London
-//! Coliseum (St Martin's Lane, WC2), from the site's server-rendered
-//! "What's On" page and event pages (issue #223).
+//! Coliseum (St Martin's Lane, WC2) and Royal Festival Hall (Belvedere
+//! Road, SE1), from the site's server-rendered "What's On" page and
+//! event pages (issue #223).
 //!
 //! * robots.txt (checked 2026-11-08) is a 404: no rules.
 //! * `/whats-on/` lists every upcoming event on one page (12 on
@@ -18,10 +19,13 @@
 //!   ENO prints over its operas (`.surtitle`: "Puccini") and the venue; the
 //!   sidebar the running time ("2hrs 15mins", each session's end) and the
 //!   ticket price ("Tickets from £15").
-//! * Skipped: events away from the Coliseum (ENO also stages in Greater
-//!   Manchester), pages with no performances (schools events booked by
-//!   form) and [`PROGRAMMES`], pages whose performances are other
-//!   productions' (not fetched).
+//! * Skipped: any venue other than the London Coliseum and Royal Festival
+//!   Hall (ENO also stages outside London, e.g. at Aviva Studios,
+//!   Manchester, and any other unlisted venue is skipped until added),
+//!   pages with no performances (schools events booked by form) and
+//!   [`PROGRAMMES`], pages whose performances are other productions' (not
+//!   fetched). Royal Festival Hall keeps its own name and address and is
+//!   not in [`OWN_VENUES`].
 //! * Everything is music; an event with a composer credit is an opera, so
 //!   `classical` (through `crate::music`), and title keywords add the rest.
 
@@ -53,6 +57,12 @@ const VENUE_NAME: &str = "London Coliseum";
 /// The venues this site speaks for (`sources::own_venues`).
 pub const OWN_VENUES: &[&str] = &[VENUE_NAME];
 const VENUE_ADDRESS: &str = "St Martin's Lane, London WC2N 4ES";
+/// The venues whose events are kept, with each venue's own address
+/// (ENO's pages do not state addresses). Keep [`qa_scope`] in sync.
+const LONDON_VENUES: &[(&str, &str)] = &[
+    (VENUE_NAME, VENUE_ADDRESS),
+    ("Royal Festival Hall", "Belvedere Road, London SE1 8XX"),
+];
 
 pub struct EnglishNationalOpera {
     base_url: Url,
@@ -235,9 +245,13 @@ pub fn normalise_payload(payload: &Value) -> Result<Option<NewEvent>, SourceErro
     let detail = &payload["detail"];
     let text = |key: &str| detail[key].as_str().filter(|s| !s.is_empty());
     let title = text("title").ok_or_else(|| SourceError::Parse("page without a title".into()))?;
-    if !text("venue").is_some_and(|v| v.eq_ignore_ascii_case(VENUE_NAME)) {
+    let Some(&(venue_name, address)) = text("venue").and_then(|v| {
+        LONDON_VENUES
+            .iter()
+            .find(|(name, _)| v.eq_ignore_ascii_case(name))
+    }) else {
         return Ok(None);
-    }
+    };
     let running = text("running_time")
         .and_then(running_minutes)
         .map(Duration::minutes);
@@ -266,8 +280,8 @@ pub fn normalise_payload(payload: &Value) -> Result<Option<NewEvent>, SourceErro
         dedupe_key: String::new(),
         description: clean_description(text("description")),
         title: title.to_string(),
-        venue_name: Some(VENUE_NAME.to_string()),
-        address: Some(VENUE_ADDRESS.to_string()),
+        venue_name: Some(venue_name.to_string()),
+        address: Some(address.to_string()),
         lat: None,
         lng: None,
         starts_at: first.starts_at,
@@ -280,7 +294,7 @@ pub fn normalise_payload(payload: &Value) -> Result<Option<NewEvent>, SourceErro
         tags,
     };
     event.set_sessions(sessions);
-    event.dedupe_key = dedupe_key(title, event.starts_at, Some(VENUE_NAME));
+    event.dedupe_key = dedupe_key(title, event.starts_at, Some(venue_name));
     Ok(Some(event))
 }
 
@@ -328,10 +342,12 @@ impl Source for EnglishNationalOpera {
 
     fn qa_scope(&self) -> Option<&'static str> {
         Some(
-            "Only events at the London Coliseum that list their performances on the \
-             page. Productions elsewhere (e.g. Aviva Studios, Manchester), schools \
-             events booked by form and the Relaxed Programme page (its performances \
-             are those of the productions it names) are left out on purpose.",
+            "Only events at the London Coliseum or Royal Festival Hall that list \
+             their performances on the page. Any other venue (such as productions \
+             outside London at Aviva Studios, Manchester, or unlisted venues), \
+             schools events booked by form and the Relaxed Programme page (its \
+             performances are those of the productions it names) are left out on \
+             purpose.",
         )
     }
 }
@@ -412,7 +428,12 @@ mod tests {
     fn elsewhere_or_without_performances_is_skipped() {
         let one = json!(["2027-05-29 15:00:00"]);
         assert!(
-            normalise_payload(&tosca("Aviva Studios, Manchester", one))
+            normalise_payload(&tosca("Aviva Studios, Manchester", one.clone()))
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            normalise_payload(&tosca("The Lowry, Salford", one))
                 .unwrap()
                 .is_none()
         );
@@ -421,6 +442,36 @@ mod tests {
                 .unwrap()
                 .is_none()
         );
+    }
+
+    #[test]
+    fn royal_festival_hall_keeps_its_own_venue_and_address() {
+        let ev = normalise_payload(&tosca(
+            "royal festival hall",
+            json!(["2027-05-29 15:00:00"]),
+        ))
+        .unwrap()
+        .unwrap();
+        assert_eq!(ev.venue_name.as_deref(), Some("Royal Festival Hall"));
+        assert_eq!(
+            ev.address.as_deref(),
+            Some("Belvedere Road, London SE1 8XX")
+        );
+        assert_ne!(ev.address.as_deref(), Some(VENUE_ADDRESS));
+        assert_eq!(ev.dedupe_key, "tosca|2027-05-29|royal-festival");
+        assert_eq!(OWN_VENUES, [VENUE_NAME]);
+    }
+
+    #[test]
+    fn the_qa_scope_names_london_venues_and_the_skips() {
+        let scope = EnglishNationalOpera::new(Url::parse("https://x.test/").unwrap())
+            .qa_scope()
+            .unwrap();
+        for &(venue, _) in LONDON_VENUES {
+            assert!(scope.contains(venue), "{venue}");
+        }
+        assert!(scope.contains("Aviva Studios, Manchester"));
+        assert!(scope.contains("Relaxed Programme"));
     }
 
     #[test]
