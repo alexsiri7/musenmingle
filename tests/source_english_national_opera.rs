@@ -33,12 +33,43 @@ const SLUGS: &[&str] = &[
     "einstein-on-the-beach",
 ];
 
+/// The listing's events on 2026-12-31, less the Relaxed Programme.
+const LISTING_2026_12_31_SLUGS: &[&str] = &[
+    "la-traviata",
+    "philip-glass-at-90-symphony-no-15",
+    "abracadopera",
+    "breaking-the-waves",
+    "trial-by-jury-the-zoo",
+    "einstein-on-the-beach",
+];
+
 fn page(slug: &str) -> String {
     fixture(&format!("{DIR}/{slug}.html"))
 }
 
 fn listing() -> String {
     fixture(&format!("{DIR}/whats-on.html"))
+}
+
+fn normalise_view(s: &EnglishNationalOpera, slug: &str) -> serde_json::Value {
+    let url = Url::parse(&format!("{SITE}/events/{slug}/")).unwrap();
+    let detail = parse_detail(&page(slug))
+        .expect("readable")
+        .expect("event page");
+    let raw = raw_event(slug, &url, detail);
+    match s.normalise(&raw) {
+        Ok(event) => serde_json::json!({
+            "source_event_id": raw.source_event_id,
+            "venue": raw.payload["detail"]["venue"],
+            "running_time": raw.payload["detail"]["running_time"],
+            "tickets": raw.payload["detail"]["tickets"],
+            "event": event,
+        }),
+        Err(e) => serde_json::json!({
+            "source_event_id": raw.source_event_id,
+            "error": e.to_string(),
+        }),
+    }
 }
 
 #[test]
@@ -65,33 +96,25 @@ fn the_listing_links_every_event_page_once() {
 #[test]
 fn normalised_output_snapshot() {
     let s = EnglishNationalOpera::new(SITE.parse().unwrap());
-    let raws = SLUGS
-        .iter()
-        .map(|slug| {
-            let url = Url::parse(&format!("{SITE}/events/{slug}/")).unwrap();
-            let detail = parse_detail(&page(slug))
-                .expect("readable")
-                .expect("event page");
-            raw_event(slug, &url, detail)
-        })
-        .collect::<Vec<_>>();
-    let out: Vec<_> = raws
-        .iter()
-        .map(|raw| match s.normalise(raw) {
-            Ok(event) => serde_json::json!({
-                "source_event_id": raw.source_event_id,
-                "venue": raw.payload["detail"]["venue"],
-                "running_time": raw.payload["detail"]["running_time"],
-                "tickets": raw.payload["detail"]["tickets"],
-                "event": event,
-            }),
-            Err(e) => serde_json::json!({
-                "source_event_id": raw.source_event_id,
-                "error": e.to_string(),
-            }),
-        })
-        .collect();
+    let out: Vec<_> = SLUGS.iter().map(|slug| normalise_view(&s, slug)).collect();
     insta::assert_json_snapshot!("english_national_opera_normalised", out);
+}
+
+#[test]
+fn philip_glass_at_royal_festival_hall_snapshot() {
+    let url = Url::parse(&format!("{SITE}/whats-on/")).unwrap();
+    let listing_2026_12_31 = fixture(&format!("{DIR}/whats-on-2026-12-31.html"));
+    assert_eq!(
+        parse_listing(&listing_2026_12_31, &url).unwrap(),
+        LISTING_2026_12_31_SLUGS
+    );
+    let s = EnglishNationalOpera::new(SITE.parse().unwrap());
+    let out = normalise_view(&s, "philip-glass-at-90-symphony-no-15");
+    assert!(
+        out["event"].is_object(),
+        "Royal Festival Hall concert should be collected: {out}"
+    );
+    insta::assert_json_snapshot!("english_national_opera_philip_glass_normalised", out);
 }
 
 async fn serve(server: &MockServer, at: &str, response: ResponseTemplate) {
@@ -231,6 +254,57 @@ async fn a_page_that_is_not_the_listing_is_an_error() {
         .unwrap_err()
         .to_string();
     assert!(err.contains("no What's On listing"), "{err}");
+}
+
+#[tokio::test]
+async fn fetches_the_2026_12_31_listing_and_royal_festival_hall_concert() {
+    let server = MockServer::start().await;
+    serve_robots_404(&server).await;
+    serve(
+        &server,
+        "/whats-on/",
+        ResponseTemplate::new(200)
+            .set_body_string(fixture(&format!("{DIR}/whats-on-2026-12-31.html"))),
+    )
+    .await;
+    for slug in LISTING_2026_12_31_SLUGS {
+        serve(
+            &server,
+            &format!("/events/{slug}/"),
+            ResponseTemplate::new(200).set_body_string(page(slug)),
+        )
+        .await;
+    }
+    let ctx = FetchContext::new_allowing_loopback(RateLimitConfig::disabled()).unwrap();
+    let s = EnglishNationalOpera::new(server.uri().parse().unwrap());
+    let raws = s.fetch(&ctx).await.expect("fetch");
+    assert!(ctx.take_errors().is_empty());
+    let ids: Vec<_> = raws.iter().map(|r| r.source_event_id.as_str()).collect();
+    assert_eq!(ids, LISTING_2026_12_31_SLUGS);
+
+    let mut kept = Vec::new();
+    let mut skipped = Vec::new();
+    for raw in &raws {
+        match s.normalise(raw).expect("normalise") {
+            Some(ev) => kept.push((raw.source_event_id.as_str(), ev)),
+            None => skipped.push(raw.source_event_id.as_str()),
+        }
+    }
+    assert_eq!(skipped, ["abracadopera", "einstein-on-the-beach"]);
+    let (_, concert) = kept
+        .iter()
+        .find(|(id, _)| *id == "philip-glass-at-90-symphony-no-15")
+        .expect("Philip Glass concert collected");
+    assert_eq!(concert.title, "Philip Glass at 90: Symphony No.15");
+    assert_eq!(concert.venue_name.as_deref(), Some("Royal Festival Hall"));
+    assert_eq!(concert.address, None);
+    assert_eq!(concert.starts_at.to_rfc3339(), "2027-01-31T17:00:00+00:00");
+    assert_eq!(
+        concert.ends_at.map(|e| e.to_rfc3339()).as_deref(),
+        Some("2027-01-31T18:55:00+00:00")
+    );
+    assert!(concert.sessions.is_empty());
+    assert_eq!(concert.tags, ["classical"]);
 }
 
 #[tokio::test]

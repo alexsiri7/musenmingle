@@ -323,9 +323,11 @@ cron ─────▶ |  musenmingle-ingest   |        |       musenmingle-api
     per performance, London wall clock), the header the title, composer
     credit and venue, the sidebar the running time (each session's end) and
     the "Tickets from" price. Everything is music, operas (those with a
-    composer credit) `classical`; productions away from the London
-    Coliseum, schools events with no listed performances and the Relaxed
-    Programme page (its performances are other productions') are skipped.
+    composer credit) `classical`; London concerts at the Royal Festival
+    Hall keep that venue with no Coliseum address, while productions
+    outside London (Aviva Studios, Manchester), schools events with no
+    listed performances and the Relaxed Programme page (its performances
+    are other productions') are skipped.
   - `the-old-church` — the Wix Events data embedded in the `/whats-on`
     page (`<script id="wix-warmup-data">`; no JSON-LD on the list, one
     request a run): the next 18 or so events, with UTC start and end
