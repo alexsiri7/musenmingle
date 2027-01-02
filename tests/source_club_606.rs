@@ -155,6 +155,41 @@ fn normalised_output_snapshot() {
     insta::assert_json_snapshot!("club_606_normalised", out);
 }
 
+/// The pages the scraper check of #602 read. The price is the "Music
+/// Charge" (the public one), not the members' rate in the description.
+#[test]
+fn qa_2027_01_01_output_snapshot() {
+    let url = Url::parse(&format!("{SITE}/whats-on/")).unwrap();
+    let s = Club606::new(SITE.parse().unwrap());
+    let cards = parse_week(&week("qa-2027-01-01"), &url)
+        .expect("calendar")
+        .cards;
+    let new_year = cards
+        .iter()
+        .find(|c| c["slug"] == "new-years-eve-2026-with-imaani")
+        .expect("card")
+        .clone();
+    // The other page's show is in the following week: its card as that
+    // week would give it.
+    let next_week = serde_json::json!({
+        "slug": "sarah-jane-eveleigh-4",
+        "url": format!("{SITE}/whats-on/view/sarah-jane-eveleigh-4/"),
+        "title": "Sarah Jane Eveleigh",
+        "label": null,
+    });
+    let out: Vec<_> = [
+        (new_year, "qa-2027-01-01-2"),
+        (next_week, "qa-2027-01-01-3"),
+    ]
+    .iter()
+    .map(|(card, saved)| {
+        let detail = parse_detail(&page(saved)).expect("event page");
+        s.normalise(&raw_event(card, detail)).expect("event")
+    })
+    .collect();
+    insta::assert_json_snapshot!("club_606_qa_2027_01_01", out);
+}
+
 #[test]
 fn a_calendar_page_is_not_an_event_page() {
     assert!(parse_detail(&week("whats-on")).is_none());
