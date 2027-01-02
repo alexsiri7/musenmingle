@@ -1,0 +1,54 @@
+---
+source: tests/source_club_606.rs
+expression: out
+---
+[
+  {
+    "title": "New Year's Eve 2026 with Imaani",
+    "description": "FULLY BOOKED - CANCELLATION LIST ONLY - THANK YOU! Price includes a three course dinner, music and service. HAPPY 2027! The legendary 606 New Year's Eve Extravaganza looks set to be as funky as ever! With a collective of seven world class musicians performing an infectious blend of dance-inducing R&B & Latin/Jazz - and our exclusive NYE 606 Club menu this is guaranteed to be a spectacular night. Along with the house band, we are very pleased that one of the finest soul and groove singers, 606 favourite Imaani (Incognito) will be joining us as a special guest to celebrate New Year’s arrival in fine style. “The magnificent vocals of Imaani” DJ Times; “Imaani’s beautiful vocals are the standout element” JjazzproJect The band will play for dancing from 11:00-2:00 so come ready to party! We are also pleased to be featuring in our earlier, dinner music, set one of the finest pianists currently working on the International jazz scene, the wonderful Neil Angilley, who will perform with his guest trio. \"Neil Angilley...nothing short of spectacular\" Blues & Soul If you want to see in 2025 with a unique combination of gastronomic delights and compulsory grooving - look no further! The club will be decorated for this special occasion to make it an evening to remember. And, our Chef JP creates a wonderful bespoke New Year’s Eve menu to ensure that the food is absolutely perfect. The atmosphere of the evening is nothing short of brilliant, so don't be surprised if you find yourself dancing with someone you've only just met. Our New Year's Eve event is extremely popular, with a number of guests joining us year after year. Early booking is advised. NEW YEAR'S EVE MENU STARTERS Asparagus, Spinach & Chestnut Soup with gruyère croutons and a drizzle of cream Grilled Fresh Scallops with hazelnut crust, served on a crab velouté Beef Carpaccio with parmesan shavings, rocket salad and a balsamic & olive oil drizzle Welsh Lamb Rump Arancini with lightly spiced sweet red pepper coulis and rocket salad 606 Club Special Salad: Artichoke bottom filled with a caviar of courgette, sundried tomato and feta, served with heritage tomatoes & chicory MAINS Beef Wellington served with fondant potatoes, Madeira sauce and mixed green vegetables Roast Halibut Fillet with a fish sauce provençale, served with grilled asparagus and a lobster meat & potato dauphinoise Roast Pheasant Breast wrapped in prosciutto, with braised baby leeks, creamy whole grain mustard sauce and sweet potato & chorizo croquettes Vegetarian Strudel with butternut squash, spinach, oyster mushrooms, roast sweet peppers & dolcelatte cheese, served with fondant potatoes & rocket salad DESSERTS We will be serving a selection of homemade desserts. VEGAN MENU AVAILABLE UPON REQUEST. The Club opens at 7:30pm. Tickets include a three course dinner, music and service and are payable in advance. £170/head for non-members £160/head for members (and their guests) Dress code: Smart Casual",
+    "venue_name": "606 Club",
+    "address": "90 Lots Road, London SW10 0QD",
+    "lat": null,
+    "lng": null,
+    "starts_at": "2026-12-31T19:30:00Z",
+    "ends_at": null,
+    "all_day": false,
+    "price": {
+      "is_free": false,
+      "min": "170.00",
+      "max": "170.00",
+      "currency": "GBP"
+    },
+    "url": "https://www.606club.co.uk/whats-on/view/new-years-eve-2026-with-imaani/",
+    "image_url": "https://www.606club.co.uk/media/cache/event_large/uploads/events/new-years-eve-2024-0-1790958813.png",
+    "category": "music",
+    "tags": [
+      "jazz"
+    ],
+    "dedupe_key": "new-years-eve-2026-with-imaani|2026-12-31|606-club"
+  },
+  {
+    "title": "Sarah Jane Eveleigh",
+    "description": "Originally from Manchester, jazz vocalist and songwriter Sarah Jane Eveleigh moved to the south of England to study a diploma in performing arts. Since then, she’s developed her stage craft playing her own compositions in London venues, as well as working as a singer in bands for high-end private events. Respected for her passionate delivery and interpretations of jazz standards, Sarah is a gifted storyteller and architect of song who brings a level of style, accuracy and class to her performances. Building a strong reputation as a sought-after vocalist on the jazz circuit, Sarah will be lovingly showcasing some of her favourite standards from the Great American Songbook, along with some of her own compositions.",
+    "venue_name": "606 Club",
+    "address": "90 Lots Road, London SW10 0QD",
+    "lat": null,
+    "lng": null,
+    "starts_at": "2027-01-17T20:00:00Z",
+    "ends_at": null,
+    "all_day": false,
+    "price": {
+      "is_free": false,
+      "min": "18.00",
+      "max": "18.00",
+      "currency": "GBP"
+    },
+    "url": "https://www.606club.co.uk/whats-on/view/sarah-jane-eveleigh-4/",
+    "image_url": "https://www.606club.co.uk/media/cache/event_large/uploads/events/sarah-jane-eveleigh-0-1797354654.jpeg",
+    "category": "music",
+    "tags": [
+      "jazz"
+    ],
+    "dedupe_key": "sarah-jane-eveleigh|2027-01-17|606-club"
+  }
+]

@@ -137,9 +137,21 @@ fn header_texts(html: &str) -> Vec<String> {
     out
 }
 
+/// Each `<h2>`–`<h4>` that labels a price ("Music Charge: £170.00"):
+/// Readability drops the block such a heading stands in, and the judge then
+/// takes another price in the body (a members' rate) for ours (#602).
+fn price_headings(html: &str) -> Vec<String> {
+    let doc = Html::parse_document(html);
+    let sel = Selector::parse("h2, h3, h4").expect("valid selector");
+    doc.select(&sel)
+        .map(node_text)
+        .filter(|t| t.contains(':') && t.contains('£'))
+        .collect()
+}
+
 /// The text to show for a page and where it came from (`readability`,
 /// `visible` or `json`). A detail page's Readability text comes after its
-/// [`header_texts`] and before its asides.
+/// [`header_texts`] and [`price_headings`] and before its asides.
 ///
 /// A listing is always shown as its visible text: Readability (built for
 /// articles) drops events from listings, sometimes all of them, sometimes
@@ -159,7 +171,12 @@ pub fn page_text(body: &str, kind: PageKind, json: bool) -> (String, &'static st
     if main.chars().count() >= MIN_MAIN_CHARS {
         let text = header_texts(body)
             .into_iter()
-            .chain(std::iter::once(main))
+            .chain(
+                price_headings(body)
+                    .into_iter()
+                    .filter(|h| !main.contains(h)),
+            )
+            .chain(std::iter::once(main.clone()))
             .chain(aside_texts(body))
             .collect::<Vec<_>>()
             .join("\n\n");
@@ -558,6 +575,18 @@ pub(crate) mod tests {
             ),
             "{text}"
         );
+    }
+
+    #[test]
+    fn detail_pages_keep_their_price_headings() {
+        // The saved 606 Club page of #602: the public price is only in a
+        // heading Readability drops; the body's last price is the members'.
+        let html = include_str!("../../tests/fixtures/scrapers/606-club/qa-2027-01-01-2.html");
+        assert!(!main_text(html).contains("Music Charge"));
+        let (text, from) = page_text(html, PageKind::Detail, false);
+        assert_eq!(from, "readability");
+        assert!(text.contains("Music Charge: £170.00"), "{text}");
+        assert!(text.contains("£160/head for members"), "{text}");
     }
 
     #[test]
